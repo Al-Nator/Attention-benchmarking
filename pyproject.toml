@@ -1,0 +1,38 @@
+[project]
+name = "attention-benchmarking"
+version = "0.1.0"
+description = "Benchmark of optimized sequence-mixing layers on a single GPU"
+requires-python = "==3.12.*"
+dependencies = [
+    "torch==2.9.1",
+    "flash-attn",
+    "flash-linear-attention==0.6.0",
+    "mamba-ssm",
+    "causal-conv1d",
+    # mamba-ssm imports tilelang, which breaks with newer apache-tvm-ffi
+    "apache-tvm-ffi<=0.1.9",
+    "pytest",
+]
+
+[tool.uv]
+package = false
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+# Prebuilt wheels for torch 2.9 + CUDA 12: nothing is compiled at install time.
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+flash-attn = { url = "https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.9cxx11abiTRUE-cp312-cp312-linux_x86_64.whl" }
+mamba-ssm = { url = "https://github.com/state-spaces/mamba/releases/download/v2.3.2.post1/mamba_ssm-2.3.2.post1+cu12torch2.9cxx11abiTRUE-cp312-cp312-linux_x86_64.whl" }
+causal-conv1d = { url = "https://github.com/Dao-AILab/causal-conv1d/releases/download/v1.7.0/causal_conv1d-1.7.0+cu12torch2.9cxx11abiTRUE-cp312-cp312-linux_x86_64.whl" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
