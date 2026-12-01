@@ -33,7 +33,6 @@ out, _ = flash_attn_func(q, k, v, causal=True)                 # возвращ�
 ```
 
 - **На 4090 только прямой проход:** обратный есть лишь для Hopper и Blackwell. В режиме обучения не участвует.
-- Отдельное окружение обязательно: конфликт версий `apache-tvm-ffi` с `mamba-ssm`.
 - Бета, версию фиксировать. Функции KV-кэша нет; шаг — через `flash_attn_varlen_func(..., seqused_k=...)`.
 
 ## 3. Оконное внимание — FlashAttention-2 с `window_size`
@@ -111,27 +110,7 @@ y_t, _, cache = layer(x[:, t:t+1], past_key_values=cache, use_cache=True)
 - У рекуррентного ядра нет обратного прохода: шаг мерить только под `no_grad` и `.eval()`.
 - По умолчанию в слой входит свёртка (`use_short_conv=True`). Ядро напрямую: `fla.ops.gated_delta_rule.chunk_gated_delta_rule(q, k, v, g, beta)`, `chunk_size ∈ {16, 32, 64}`.
 
-## 7. Mamba-2
-
-- **Зачем:** «Mamba» из задания. Единственная из семейства, у кого на 4090 работают оба режима (Mamba v1 и Mamba-3 убраны).
-- **Код:** [state-spaces/mamba](https://github.com/state-spaces/mamba), ядро SSD на Triton. **Статья:** [2405.21060](https://arxiv.org/abs/2405.21060), ICML 2024.
-- **Установка:** `pip install "mamba-ssm[causal-conv1d]" --no-build-isolation && pip install "apache-tvm-ffi<=0.1.9"`
-
-```python
-from mamba_ssm import Mamba2
-
-layer = Mamba2(d_model=768, d_state=128, d_conv=4, expand=2, headdim=64, chunk_size=256).cuda()
-y = layer(x)                                                   # обучение; x: (B, T, 768)
-
-conv_state, ssm_state = layer.allocate_inference_cache(batch_size=B, max_seqlen=T)
-y_t, conv_state, ssm_state = layer.step(x[:, t:t+1], conv_state, ssm_state)   # строго 1 токен
-```
-
-- Обязательно `expand·d_model % headdim == 0`.
-- Состояние постоянное: SSM `(B, nheads, headdim, d_state)` плюс состояние свёртки.
-- Держать `B·T·d < 2³¹`, иначе молча неверный результат. Мерить в отдельном процессе.
-
-## 8. FlashRNN — LSTM и GRU
+## 7. FlashRNN — LSTM и GRU
 
 - **Зачем:** прямо назван в задании. I/O-оптимизированные ядра классических нелинейных RNN: проверяем, насколько они близки к вниманию по скорости.
 - **Код:** [NX-AI/flashrnn](https://github.com/NX-AI/flashrnn), ядра на CUDA. **Статья:** [2412.07752](https://arxiv.org/abs/2412.07752), ICLR 2025.
@@ -153,7 +132,7 @@ _, last = flashrnn(Wx[:, t:t+1], R, b, states=last, function="lstm", backend="cu
 - Перекомпиляция на каждое новое `B`, `H`, `D`; на новую длину — нет. `D` кратно 16.
 - Берём только LSTM и GRU на `cuda_fused` / `cuda`; sLSTM, Elman и бэкенд `triton_fused` не берём.
 
-## 9. cuDNN `nn.LSTM` / `nn.GRU` — бейзлайн для RNN
+## 8. cuDNN `nn.LSTM` / `nn.GRU` — бейзлайн для RNN
 
 - **Зачем:** точка отсчёта для FlashRNN и ParaRNN. Самое зрелое ядро классических RNN, стоит одну строку кода.
 - **Код:** [pytorch/pytorch](https://github.com/pytorch/pytorch), документация [`nn.LSTM`](https://pytorch.org/docs/stable/generated/torch.nn.LSTM.html) и [`nn.GRU`](https://pytorch.org/docs/stable/generated/torch.nn.GRU.html). Установка не нужна.
@@ -167,7 +146,7 @@ y_t, (h, c) = rnn(x[:, t:t+1], (h, c))                         # шаг
 - Путь cuDNN работает только в fp16/fp32. В bf16 это уже не cuDNN.
 - Только одна голова, поэтому сравнение с FlashRNN честное лишь при `H = 1`.
 
-## 10. ParaRNN — ParaGRU и ParaLSTM
+## 9. ParaRNN — ParaGRU и ParaLSTM
 
 - **Зачем:** прямо назван в задании. Единственный способ обучать нелинейные RNN параллельно по длине (метод Ньютона плюс параллельная редукция).
 - **Код:** [apple/ml-pararnn](https://github.com/apple/ml-pararnn), CUDA-расширение. **Статья:** [2510.21450](https://arxiv.org/abs/2510.21450), ICLR 2026.

@@ -41,20 +41,14 @@
 - **Reference:** [FLA `kda/naive.py`](https://github.com/fla-org/flash-linear-attention/blob/main/fla/ops/kda/naive.py).
 - **Optimized:** [FLA `kda`](https://github.com/fla-org/flash-linear-attention/tree/main/fla/ops/kda), [MoonshotAI/Kimi-Linear](https://github.com/MoonshotAI/Kimi-Linear).
 
-### 5. Mamba-2 / SSD (обязательно, **optimized**)
-**Зачем:** независимая state-space ветвь с фиксированным состоянием, не обычное attention. Важна для корректного сравнения с гибридами NVIDIA Nemotron 3 (Mamba-2 + GQA).
-- **Где используется:** [NVIDIA Nemotron 3 Nano/Super](https://sebastianraschka.com/llm-architecture-gallery/), [Nemotron-H](https://github.com/state-spaces/mamba/blob/main/usage.md), [Falcon-H1](https://github.com/state-spaces/mamba/blob/main/usage.md) — модели с Mamba/SSM-блоками, нередко в гибриде с attention. **Jamba** использует предшествующее семейство Mamba, не служит примером именно Mamba-2.
-- **Papers:** [Mamba (2023)](https://arxiv.org/abs/2312.00752), [Mamba-2 / SSD (2024)](https://arxiv.org/abs/2405.21060).
-- **Code:** [state-spaces/mamba](https://github.com/state-spaces/mamba), `Mamba2` и SSD-ядра. **Mamba-3** — [paper](https://arxiv.org/abs/2603.15569), [код](https://github.com/state-spaces/mamba/blob/main/mamba_ssm/modules/mamba3.py); пока *резерв*: авторы отмечают ограниченную проверку step kernel на H100.
-
-### 6. Multi-head Latent Attention — MLA (обязательно в обзоре; **reference + optimized при совместимости**)
+### 5. Multi-head Latent Attention — MLA (обязательно в обзоре; **reference + optimized при совместимости**)
 **Зачем:** принципиально иной подход к уменьшению KV-cache — low-rank латентное представление K/V при сохранении точного softmax внимания. Используется DeepSeek V2/V3 и Kimi K2.x. Особенно важен в **decode**, а не как универсальный линейный prefill.
 - **Где используется:** [DeepSeek-V2/V3/R1](https://sebastianraschka.com/llm-architecture-gallery/), [MiniCPM3-4B](https://huggingface.co/docs/transformers/model_doc/minicpm3), [Kimi K2/K2.5](https://sebastianraschka.com/llm-architecture-gallery/); также глобальные слои [Kimi Linear](https://huggingface.co/docs/transformers/model_doc/kimi_linear) и Gated MLA в [Kimi K3](https://docs.nvidia.com/nemo/automodel/latest/nemo-automodel/nemo_automodel/components/models/kimi_k3/config). В DeepSeek-V3.2 поверх MLA добавлен **DSA**.
 - **Papers:** [DeepSeek-V2](https://arxiv.org/abs/2405.04434), [DeepSeek-V3](https://arxiv.org/abs/2412.19437).
 - **Reference:** [Hugging Face `modeling_deepseek_v2.py`](https://github.com/huggingface/transformers/blob/main/src/transformers/models/deepseek_v2/modeling_deepseek_v2.py), извлечь небольшой слой, не загружая весь LLM.
 - **Optimized кандидат:** [FlashInfer MLA](https://github.com/flashinfer-ai/flashinfer) (`BatchMLAPagedAttentionWrapper`), **только после smoke test на A100/4070**. [DeepSeek FlashMLA](https://github.com/deepseek-ai/FlashMLA) в текущем CUDA main требует SM100/SM103 — не планировать его на имеющихся GPU.
 
-### 7. Native Sparse Attention — NSA (желательно, **optimized**, при наличии рабочего kernel)
+### 6. Native Sparse Attention — NSA (желательно, **optimized**, при наличии рабочего kernel)
 **Зачем:** learned block selection + локальные/сжатые пути вместо жёсткой sparse mask. Представляет **динамическую разреженность**; ближе к реальным long-context механизмам, чем просто SWA.
 - **Где используется:** исследовательская **[NSA 27B-модель DeepSeek](https://arxiv.org/abs/2502.11089)**, обученная для проверки метода. **Важно:** DeepSeek-V3.2 и GLM-5 используют **DSA**, а не идентичный NSA; их нельзя записывать в примеры непосредственного внедрения NSA.
 - **Paper:** [Native Sparse Attention (2025)](https://arxiv.org/abs/2502.11089).
@@ -69,7 +63,7 @@
 |---|---|---|
 | **DeepSeek V3.2, GLM-5.x, Kimi K3.1** | **DSA**: динамический выбор дальних токенов, поверх латентного/сжатого cache | Описать как современное продолжение MLA; взять **NSA** как другой sparse-подход для сравнения, **не выдавая NSA за DSA**. [DeepSeek V3.2](https://arxiv.org/abs/2512.02556), [Kimi K3.1 model card](https://huggingface.co/moonshotai/Kimi-K3.1-Pro). |
 | **DeepSeek V4** | **CSA/HCA**: компрессия по длине истории + sparse/full доступ к сжатому контексту | **Обязательно в обзоре, без обещания benchmark**: новый механизм и тяжёлая реализация. [Paper](https://arxiv.org/abs/2606.19348), [HF reference](https://github.com/huggingface/transformers/blob/main/src/transformers/models/deepseek_v4/modeling_deepseek_v4.py). |
-| **Qwen3-Next/3.5/3.6, Kimi Linear/K3, Nemotron 3** | **Hybrid layers**: 3 GDN + 1 global; 3 KDA + 1 MLA; Mamba-2 + GQA | Если хватит времени — **один маленький 3:1 гибрид** в сравнении качества. Это комбинация уже выбранных операций, не новое kernel family. |
+| **Qwen3-Next/3.5/3.6, Kimi Linear/K3** | **Hybrid layers**: 3 GDN + 1 global; 3 KDA + 1 MLA | Если хватит времени — **один маленький 3:1 гибрид** в сравнении качества. Это комбинация уже выбранных операций, не новое kernel family. |
 | **Gemma 4, GPT-OSS, MiMo-V2, Step 3.5** | **Sliding-window + global** с разной периодичностью | Не добавлять 4 реализации: замерять SWA в FlashAttention и, опционально, маленький гибрид SWA/global. |
 | **xLSTM, LFM2.5** | Рекуррентная матричная память или convolution + occasional attention | Важны как альтернативы attention, но **не приоритет для базового набора**. Если нужен RNN по условию — выбрать один FlashRNN/mLSTM вариант. |
 | **MiniMax M2, Kimi K2.5/2.6, другие MoE** | Часто **уже представленные** GQA или MLA; новизна в MoE/обучении | Не включать новые attention-реализации только ради известного имени модели. |
@@ -84,8 +78,8 @@
 
 ## Конкретный scope на две недели
 
-**Для обязательных замеров:** Full MHA/GQA/SWA, Linear Attention, Gated DeltaNet, KDA — **4 пары eager reference ↔ optimized**; Mamba-2 — **optimized**. MLA — хотя бы небольшая PyTorch reference, optimized **только при поддержке**. NSA — **по результатам smoke test**, иначе literature review. Один маленький hybrid — при наличии времени.
+**Для обязательных замеров:** Full MHA/GQA/SWA, Linear Attention, Gated DeltaNet, KDA — **4 пары eager reference ↔ optimized**. MLA — хотя бы небольшая PyTorch reference, optimized **только при поддержке**. NSA — **по результатам smoke test**, иначе literature review. Один маленький hybrid — при наличии времени.
 
-**Для обучения (не всех подряд):** Full Attention, GDN, KDA, Mamba-2 (+ MLA или hybrid при готовности) на 1–2 синтетических задачах. **Не обучать большие checkpoint'ы**: сравнивать небольшие блоки в контролируемых конфигурациях.
+**Для обучения (не всех подряд):** Full Attention, GDN, KDA (+ MLA или hybrid при готовности) на 1–2 синтетических задачах. **Не обучать большие checkpoint'ы**: сравнивать небольшие блоки в контролируемых конфигурациях.
 
 **Честность сравнения:** отдельно оператор без проекций и целый layer; отдельно forward+backward, prefill, decode; измерять peak VRAM и **реальный размер состояния/KV-cache**. Указывать неизбежные различия между алгоритмами и фиксировать commit, CUDA/PyTorch, dtype, размеры голов и режимы. Выигрыш over Python-loop — прежде всего выигрыш **реализации**, а не доказательство превосходства архитектуры.

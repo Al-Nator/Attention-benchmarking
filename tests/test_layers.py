@@ -51,6 +51,8 @@ def test_causality(layer):
 
 def test_decode_matches_forward(layer):
     """Prefill followed by step-by-step decoding must reproduce one full pass."""
+    if getattr(layer, "decode_backend", None) == "flashinfer_fa2":
+        pytest.importorskip("flashinfer.mla")
     steps = 8
     x = random_input(LENGTH + steps)
 

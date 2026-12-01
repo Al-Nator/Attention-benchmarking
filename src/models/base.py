@@ -13,7 +13,7 @@ class SequenceLayer(nn.Module):
       decode_step  one new token per sequence, reading and updating that state
 
     The state is whatever the layer has to remember between steps: a KV-cache
-    for attention, a fixed-size matrix or SSM state for recurrent layers.
+    for attention or a fixed-size matrix for recurrent layers.
     """
 
     backend: str  # library whose kernel does the work, written to the results

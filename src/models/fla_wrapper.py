@@ -1,5 +1,7 @@
 """Layers taken ready-made from flash-linear-attention (fla)."""
 
+# FLA 0.6.0 implements the cache for its attention and recurrent layers.
+# https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/models/cache_utils.py
 from fla.models.utils import Cache
 
 from src.models.base import SequenceLayer

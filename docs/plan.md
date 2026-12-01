@@ -1,6 +1,6 @@
 # План реализации
 
-План первой части проекта: замеры скорости на уровне слоя. Состав архитектур — девять механизмов из [architectures.md](architectures.md), правила замеров — из [benchmark_protocol.md](benchmark_protocol.md).
+План первой части проекта: замеры скорости на уровне слоя. Состав архитектур — восемь механизмов из [architectures.md](architectures.md), правила замеров — из [benchmark_protocol.md](benchmark_protocol.md).
 
 ## Шаги
 
@@ -23,16 +23,15 @@
 
 `src/models/<family>/optimized.py`, в таком порядке:
 
-1. Full Attention MHA/GQA: проекции + `flash_attn_func`, decode через `flash_attn_with_kvcache`.
-2. SWA: то же с `window_size=(W-1, 0)` и кэшем, ограниченным окном.
+1. Full Attention MHA/GQA/MQA: готовый слой FLA `Attention` на FA2 с разным числом KV-голов.
+2. SWA: тот же слой с `window_size=W` и ограниченным кешем FLA.
 3. Gated DeltaNet, GLA, Linear Attention (ELU+1), KDA: слои FLA, состояние через их `Cache`.
-4. Mamba-2: `Mamba2`, decode через `allocate_inference_cache` и `step`.
-5. NSA: слой FLA, все три ветви.
-6. MLA: слой FLA для обучения и prefill; decode через FlashInfer — последним и только если пройдёт smoke-тест.
+4. NSA: слой FLA, все три ветви.
+5. MLA: слой FLA для обучения, FA2 для prefill со сжатым кешем и опциональный FlashInfer для decode. Подтверждаем эквивалентность развёрнутой формулировке на GPU.
 
 ### 4. Референсы для корректности
 
-`src/models/<family>/naive.py`. Свой eager пишется только для Full и SWA; для остальных оборачиваются готовые (`naive.py` из FLA, `ssd_minimal` из Mamba). В замерах скорости первой части они не участвуют.
+Используем готовые эталоны FLA для softmax, NSA, линейных и delta-ядер. Для MLA сравниваем со штатным развёрнутым слоем FLA и отдельно сверяем attention по сжатому кешу с PyTorch SDPA MATH. Эталоны служат для проверки корректности и отдельных сравнений ядер.
 
 ### 5. Тесты корректности
 

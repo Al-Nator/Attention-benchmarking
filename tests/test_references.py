@@ -1,8 +1,10 @@
 """Checks the optimized kernels against naive references of the same algorithm.
 
 Attention is compared with our eager reference; the recurrent kernels with the
-naive versions shipped by their own libraries. Needs a GPU.
+naive versions shipped by FLA. Needs a GPU.
 """
+
+from copy import deepcopy
 
 import pytest
 import torch
@@ -14,11 +16,9 @@ from fla.ops.kda import chunk_kda
 from fla.ops.kda.naive import naive_recurrent_kda
 from fla.ops.linear_attn import chunk_linear_attn
 from fla.ops.linear_attn.naive import naive_recurrent_linear_attn
-from mamba_ssm.modules.ssd_minimal import ssd_minimal_discrete
-from mamba_ssm.ops.triton.ssd_combined import mamba_chunk_scan_combined
 
+from src.kernels.attention import eager_attention
 from src.metrics import relative_rms
-from src.models.full_attention.naive import NaiveAttention
 from src.models.full_attention.optimized import FlashAttention
 
 BATCH, LENGTH, HEADS, HEAD_DIM = 2, 200, 4, 64
@@ -30,19 +30,26 @@ OUTPUT_TOLERANCE, GRADIENT_TOLERANCE = 2e-2, 5e-2  # bf16, section 8.3 of the pr
     [
         {},  # MHA
         {"num_kv_heads": 4},  # GQA
+        {"num_kv_heads": 1},  # MQA
         {"num_kv_heads": 4, "window": 64},  # SWA
     ],
-    ids=["mha", "gqa", "swa"],
+    ids=["mha", "gqa", "mqa", "swa"],
 )
 def test_attention_matches_naive(config):
     torch.manual_seed(42)
     layer = FlashAttention(1024, 16, **config).to("cuda", torch.bfloat16)
-    reference = NaiveAttention(1024, 16, **config).cuda()
-    reference.load_state_dict(layer.state_dict())  # same weights, kept in fp32
+    reference = deepcopy(layer.layer).float()
 
     x = torch.randn(BATCH, LENGTH, 1024, device="cuda", dtype=torch.bfloat16, requires_grad=True)
     x_reference = x.detach().float().requires_grad_()
-    y, y_reference = layer(x), reference(x_reference)
+    q, k, v = (
+        projection(x_reference).unflatten(-1, (-1, reference.head_dim))
+        for projection in (reference.q_proj, reference.k_proj, reference.v_proj)
+    )
+    q, k = reference.rotary(q, k, max_seqlen=LENGTH)
+    y = layer(x)
+    attention = eager_attention(q, k, v, window=reference.window_size)
+    y_reference = reference.o_proj(attention.flatten(2))
 
     upstream = torch.randn_like(y)
     y.backward(upstream)
@@ -96,23 +103,4 @@ def test_delta_rule_matches_naive(kernel, naive, decay_shape):
     out, _ = kernel(*half, g=decay, beta=beta)
     reference, _ = naive(q, k, v, g=decay, beta=beta)
 
-    assert relative_rms(out, reference) < OUTPUT_TOLERANCE
-
-
-def test_mamba2_ssd_matches_minimal():
-    state_dim, chunk = 64, 64
-    x = kernel_inputs(HEAD_DIM).float()
-    dt = F.softplus(kernel_inputs().float() - 4)
-    A = -torch.rand(HEADS, device="cuda").exp()
-    B = torch.randn(BATCH, LENGTH, 1, state_dim, device="cuda")
-    C = torch.randn(BATCH, LENGTH, 1, state_dim, device="cuda")
-
-    # the minimal SSD needs a whole number of chunks
-    whole = LENGTH - LENGTH % chunk
-    x, dt, B, C = x[:, :whole], dt[:, :whole], B[:, :whole], C[:, :whole]
-
-    out = mamba_chunk_scan_combined(x, dt, A, B, C, chunk, D=None)
-    reference, _ = ssd_minimal_discrete(x * dt.unsqueeze(-1), A * dt, B, C, chunk)
-
-    # both run in fp32, but Triton multiplies fp32 on tensor cores in TF32 by default
     assert relative_rms(out, reference) < OUTPUT_TOLERANCE

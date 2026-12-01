@@ -5,7 +5,7 @@ from fla import layers as fla
 
 from src.models.fla_wrapper import FLAWrapper
 from src.models.full_attention.optimized import FlashAttention
-from src.models.mamba2 import Mamba2Layer
+from src.models.mla.optimized import LatentAttention
 
 HEAD_DIM = 64
 
@@ -22,22 +22,32 @@ def fla_layer(layer_class, d_model, num_heads, **args):
 
 # name -> function(d_model, num_heads) creating the layer
 LAYERS = {
+    # FLA 0.6.0 Attention + FlashAttention-2, with each variant selected by configuration.
+    # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/attn.py
     "full_mha": lambda d, h: FlashAttention(d, h),
     "full_gqa": lambda d, h: FlashAttention(d, h, num_kv_heads=h // 4),
+    "full_mqa": lambda d, h: FlashAttention(d, h, num_kv_heads=1),
     "swa": lambda d, h: FlashAttention(d, h, num_kv_heads=h // 4, window=512),
-    "mla": lambda d, h: fla_layer(
-        fla.MultiheadLatentAttention, d, h, q_lora_rank=None, kv_lora_rank=512, **MLA_SIZES
+    # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/mla.py
+    "mla": lambda d, h: LatentAttention(
+        fla.MultiheadLatentAttention(
+            hidden_size=d, num_heads=h, q_lora_rank=None, kv_lora_rank=512, layer_idx=0, **MLA_SIZES
+        )
     ),
+    # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/nsa.py
     "nsa": lambda d, h: fla_layer(
         fla.NativeSparseAttention, d, h, num_kv_heads=h // 16, **NSA_SIZES
     ),
+    # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/linear_attn.py
     "linear": lambda d, h: fla_layer(
         fla.LinearAttention, d, h, feature_map="elu", do_feature_map_norm=True
     ),
+    # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/gla.py
     "gla": lambda d, h: fla_layer(fla.GatedLinearAttention, d, h, expand_k=1, expand_v=1),
+    # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/gated_deltanet.py
     "gdn": lambda d, h: fla_layer(fla.GatedDeltaNet, d, h, head_dim=HEAD_DIM, expand_v=1),
+    # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/kda.py
     "kda": lambda d, h: fla_layer(fla.KimiDeltaAttention, d, h, head_dim=HEAD_DIM, expand_v=1),
-    "mamba2": lambda d, h: Mamba2Layer(d, d_state=128, headdim=HEAD_DIM, expand=2, chunk_size=256),
 }
 
 
