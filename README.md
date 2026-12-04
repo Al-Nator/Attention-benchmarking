@@ -6,19 +6,38 @@
 
 - [`src/models/`](src/models/) — общий интерфейс и реестр слоёв FLA. Для MLA добавлен адаптер сжатого кеша под FlashInfer.
 - [`src/kernels/`](src/kernels/) — адаптеры готовых ядер FLA, FA2, SDPA и FA4.
-- [`benchmarks/`](benchmarks/) — замеры ядер на готовых входах.
+- [`benchmarks/`](benchmarks/) — замеры целых слоёв и готовых ядер.
 - [`src/metrics.py`](src/metrics.py) — относительная RMS-ошибка для проверки численной точности.
 - [`tests/`](tests/) — проверки численной точности, каузальности, градиентов и декодирования.
 - [`src/tasks/`](src/tasks/) — генераторы синтетических задач MQAR, Overwrite и Selective Copying.
 - [`docs/`](docs/) — [список архитектур](docs/architectures.md), [протокол замеров](docs/benchmark_protocol.md), [план реализации](docs/plan.md) и [заметки по архитектурам](docs/research/).
 - [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock), [`Dockerfile`](Dockerfile) — зависимости и настройка окружения.
+- [`configs/`](configs/) — сетка замеров и настройки задач.
+- [`training/`](training/) — обучение и оценка по [протоколу](docs/training_protocol.md).
 
-Пока пустые каталоги:
+Каталоги для результатов
 
-- [`configs/`](configs/) — конфигурации замеров.
 - [`results/metrics/`](results/metrics/) и [`results/figures/`](results/figures/) — результаты замеров и графики.
-- [`training/`](training/) — код обучения.
 - [`presentation/`](presentation/) — материалы презентации.
+
+## Замеры слоёв
+
+Запуск из корня проекта в CUDA-окружении. `--length` задаёт длину префикса, для decode измеряется один следующий токен.
+
+```bash
+python -m benchmarks.layers --architecture gdn --mode decode --batch 1 --length 512
+python -m benchmarks.layer_sweep --architecture full_mha gdn > results/metrics/layers.jsonl
+```
+
+Сетка A/F находится в [configs/layers.json](configs/layers.json). Каждая точка запускается в отдельном процессе. Для короткой проверки одного слоя подходят `--warmup 1 --series 1 --repeats 2`.
+
+## Обучение и оценка
+
+```bash
+python -m training.train --architecture full_mha --task mqar > results/metrics/mha-mqar.jsonl
+```
+
+Аргумент `--task` принимает `mqar`, `overwrite`, `selective_copying`. Параметры генераторов заданы в [configs/tasks.json](configs/tasks.json). Метрики, выбор весов и бюджет эксперимента описаны в [протоколе обучения](docs/training_protocol.md).
 
 ## Замеры ядер
 
