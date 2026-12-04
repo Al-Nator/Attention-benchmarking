@@ -9,6 +9,7 @@
 - [`benchmarks/`](benchmarks/) — замеры ядер на готовых входах.
 - [`src/metrics.py`](src/metrics.py) — относительная RMS-ошибка для проверки численной точности.
 - [`tests/`](tests/) — проверки численной точности, каузальности, градиентов и декодирования.
+- [`src/tasks/`](src/tasks/) — генераторы синтетических задач MQAR, Overwrite и Selective Copying.
 - [`docs/`](docs/) — [список архитектур](docs/architectures.md), [протокол замеров](docs/benchmark_protocol.md), [план реализации](docs/plan.md) и [заметки по архитектурам](docs/research/).
 - [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock), [`Dockerfile`](Dockerfile) — зависимости и настройка окружения.
 
@@ -16,7 +17,7 @@
 
 - [`configs/`](configs/) — конфигурации замеров.
 - [`results/metrics/`](results/metrics/) и [`results/figures/`](results/figures/) — результаты замеров и графики.
-- [`training/`](training/) и [`src/tasks/`](src/tasks/) — код обучения и синтетические задачи.
+- [`training/`](training/) — код обучения.
 - [`presentation/`](presentation/) — материалы презентации.
 
 ## Замеры ядер
@@ -46,3 +47,27 @@ python -m pytest tests/test_attention_backends.py
 ```
 
 Если установлено несколько версий CUDA Toolkit, укажите нужную через `CUDA_HOME`.
+
+## Синтетические задачи
+
+Генераторы возвращают пару CPU-тензоров `torch.long` формы `[num_examples, seq_len]`.
+Для loss используйте логиты и метки на одних и тех же позициях с `ignore_index=-100`.
+Для обучения и оценки передавайте разные seed. Для всех трёх задач подходят целые seed от 0 до 2³²−1.
+
+```python
+from src.tasks import generate_mqar, generate_overwrite, generate_selective_copying
+
+inputs, labels = generate_mqar(num_examples=32, vocab_size=128, seq_len=64, seed=42)
+inputs, labels = generate_overwrite(
+    num_examples=32, vocab_size=128, seq_len=65, num_keys=8, seed=42
+)
+inputs, labels = generate_selective_copying(
+    num_examples=32, vocab_size=16, seq_len=256, num_tokens_to_copy=16, seed=42
+)
+```
+
+- MQAR оценивается на позициях запросов. `num_kv_pairs` задаёт число пар и запросов, `num_passes` — число повторов контекста. При `power_a=1` позиции запросов выбираются равномерно, а `random_non_queries` включает шум в незанятых позициях. [Zoology](https://arxiv.org/abs/2312.04927)
+- В Overwrite нечётная длина последовательности вмещает пары «ключ–значение» и один финальный запрос. При `replace=True` ответом служит последнее записанное значение. Малый `num_keys` относительно числа записей повышает частоту перезаписи запрошенного ключа. `replace=False` даёт обычный associative recall. [Fast Weight Transformers](https://proceedings.mlr.press/v139/schlag21a.html)
+- Selective Copying вставляет пустые токены, сохраняя порядок исходных. Ответы оцениваются на пустых позициях после маркера. [MAD-Lab](https://arxiv.org/abs/2403.17844)
+
+Ревизии исходников указаны в модулях. Тексты лицензий лежат в [`src/tasks/licenses/`](src/tasks/licenses/).
