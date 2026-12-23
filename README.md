@@ -1,6 +1,6 @@
 # Attention Benchmarking
 
-**Когда экономия памяти ускоряет модель?** Сравниваем MHA, GQA, MQA, SWA, NSA, KLA и GLA на одной GPU. Для MHA, SWA, NSA, KLA и GLA дополнительно измеряем качество на трёх задачах. Отдельно проверяем собственное ядро Triton для обновления KV-кеша.
+**Когда экономия памяти ускоряет модель?** Сравниваем MHA, GQA, MQA, SWA, NSA, KLA и GLA на одной GPU. Для MHA, SWA, NSA, KLA и GLA дополнительно измеряем качество на трёх задачах. Во второй серии на RTX 4090 добавили Gated DeltaNet, Kimi Delta Attention и MLA. Отдельно проверяем собственное ядро Triton для обновления KV-кеша.
 
 [Интерактивный отчёт](results/study/index.html) · [Научный разбор и источники](docs/study.md) · [Материалы защиты](presentation/defense.md) · [Сводка обучения](results/recall-6c7f63c/README.md)
 
@@ -24,7 +24,11 @@
 
 Медианы в [таблице замеров](results/study/timing.csv) относятся к слою вместе с проекциями. Прямой и обратный проходы измерены без оптимизатора. Для шага с AdamW см. [отдельный эксперимент](results/study/train.csv). Пропускная способность, интервалы p10–p90, пики PyTorch и байты кеша приведены отдельно. Порог преимущества перед MHA определяем по двум соседним длинам с p90 метода ниже p10 базы в [сопоставленных парах](results/study/speedup.csv).
 
-На RTX 4090 провели 45 обучений. Использовали два блока ширины 1 024, AdamW, 20 эпох и три инициализации. У MHA, SWA и NSA на MQAR точность не ниже 99,9%. При перезаписи только GLA превзошла простое правило повтора последнего значения — 24,40% против 17,03%. В Selective Copying лучшая средняя точность по символам равна 65,49%, при этом почти все полные строки восстановлены неверно. Короткие задачи не проверяют границу окна SWA.
+В первой серии на RTX 4090 провели 45 обучений. Использовали два блока ширины 1 024, AdamW, 20 эпох и три инициализации. У MHA, SWA и NSA на MQAR точность не ниже 99,9%. При перезаписи только GLA превзошла простое правило повтора последнего значения — 24,40% против 17,03%. В Selective Copying лучшая средняя точность по символам равна 65,49%, при этом почти все полные строки восстановлены неверно. Короткие задачи не проверяют границу окна SWA.
+
+Во второй серии провели ещё 27 обучений. На тех же 1 280 тестовых примерах Overwrite Gated DeltaNet и Kimi Delta Attention ответили правильно во всех трёх запусках. У MLA на этой задаче средняя точность 7,16%, хотя на коротком поиске MQAR она достигает 99,93%. Значит, по одному поиску нельзя судить об умении заменить устаревшее значение. [Результаты обучения](results/study/quality_4090.csv) · [Проверка длинного контекста](results/study/transfer_4090.csv)
+
+![Точность восьми архитектур на трёх синтетических задачах](results/study/recall_8.png)
 
 ![Проверка переноса на длинный контекст](results/study/transfer.png)
 
@@ -137,6 +141,23 @@ uv run --frozen --with 'matplotlib==3.10.0' python -m benchmarks.sparse_report -
 сопровождаться JSONL, manifest и логами фактического GPU-прогона.
 
 ## Замеры слоёв
+
+Для MLA, Gated DeltaNet и Kimi Delta Attention есть [контроль операций над состоянием на CPU](docs/study.md#один-запрос-на-cpu) и [замеры полных слоёв на RTX 4090](results/study/gpu_4090.csv). В [сокращённой сетке](configs/extra_layers_quick.json) повторили MHA, GQA и GLA на той же карте. Из 54 точек 39 прошли порог стабильности. При сравнении скорости фильтруйте по `stable=True`, выбирайте одну длину и режим. Исходная сетка из 429 точек на A100 использовала другой способ подготовки кеша.
+
+Для повторения запустите в корне проекта на CUDA-машине с CUDA Toolkit. Укажите свободный каталог для новых результатов. Для JIT-компиляции FlashInfer нужен `ninja` в PATH.
+
+```bash
+uv sync --frozen --python 3.12
+source .venv/bin/activate
+uv pip install 'torch==2.9.1+cu128' 'flashinfer-python==0.6.1' 'ninja==1.13.2'
+export FLA_DISABLE_BACKEND_DISPATCH=1 OMP_NUM_THREADS=4 MAX_JOBS=4
+python -m benchmarks.extra_gpu --out results/reproduction/extra-gpu
+python -m training.recall_suite --architectures gdn kda mla --output results/reproduction/recall
+python -m training.transfer --extra --backend cuda --n 1280 --batch 32 \
+  --weights results/reproduction/recall/main --out results/reproduction/transfer-cuda
+```
+
+[Методика и ограничения](docs/study.md#дополнительная-серия-на-rtx-4090) · [Сырые замеры](results/extra-4090/extra-gpu) · [Окружение](results/extra-4090/packages.txt)
 
 Запуск из корня проекта в CUDA-окружении. `--length` задаёт длину префикса, для decode измеряется один следующий токен.
 

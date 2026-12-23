@@ -10,6 +10,7 @@ import numpy as np
 
 from benchmarks.study import ARCH, MODES, grid
 from benchmarks.overwrite_report import summarize as overwrite_summary
+from benchmarks.decode_cpu import load_cpu
 from training.gqa_control import LONG, N, inputs as gqa_inputs
 from training.recall_report import audit, summary, MODELS, TASKS, SEEDS
 from training.transfer import LENGTHS, logical_bytes
@@ -323,6 +324,25 @@ def load(root, weights):
                                      length=x['length'],condition=x['condition'],cpu=x['accuracy'],
                                      cuda=y['accuracy'],abs_pp=100*abs(x['accuracy']-y['accuracy'])))
     extra = {}
+    extension = root/'extra-4090'
+    if (extension/'SHA256SUMS').is_file():
+        from benchmarks import extra_report
+        extra_report.verify_inventory(extension)
+        extra['gpu_4090'] = extra_report.timings(extension/'extra-gpu')
+        training_dir = extension/'recall'/'main'
+        if (training_dir/'SHA256SUMS').is_file():
+            extra_report.verify_hashes(training_dir, weights=False)
+            new_runs = extra_report.trained(training_dir)
+            extra['quality_4090'] = extra_report.summary(new_runs)
+            if (extension/'transfer-cuda'/'SHA256SUMS').is_file():
+                folder = extension/'transfer-cuda'
+                files = {f"{r['model']}-{r['task']}-{r['seed']}.json" for r in new_runs}
+                manifest = folder/'SHA256SUMS'
+                require({line.split()[1] for line in manifest.read_text().splitlines()} == files
+                        and verify_manifest(folder, manifest) == len(files), 'RTX transfer manifest')
+                extra['transfer_4090'] = transfer(extension, new_runs)
+    if (root/'decode-cpu').is_dir():
+        extra['decode_cpu'] = load_cpu(root/'decode-cpu')
     if (root/'gqa-control').is_dir():
         extra['gqa_control'] = gqa_summary(root/'gqa-control'/'paired.csv', weights)
     distance_dir = root/'overwrite-distance'

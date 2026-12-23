@@ -15,3 +15,5 @@ results/rebuilt/
 results/docker/
 results/*.zip
 results/*.tar.gz
+results/extra-4090/**/*.log
+results/extra-4090/*.log

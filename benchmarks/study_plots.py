@@ -30,6 +30,60 @@ def finish(fig, path, title, caption):
     plt.close(fig)
 
 
+def recall_comparison(data, out):
+    """Compare the two training cohorts under the common short-context protocol."""
+    labels = dict(MODELS, gdn="GDN", kda="KDA", mla="MLA")
+    values = {(r['model'], r['task']): (r['accuracy']['mean'], r['accuracy']['sd'])
+              for r in data['groups']}
+    values.update({(r['architecture'], r['task']): (r['accuracy'], r['sd'])
+                   for r in data['quality_4090']})
+    fig, axes = plt.subplots(1, 3, figsize=(12, 5.2))
+    for ax, (task, title) in zip(axes, TASKS.items()):
+        ax.set_title(title, loc='left')
+        ax.grid(axis='y', visible=False)
+        ax.grid(axis='x', visible=True)
+        ax.set_xlim(0, 130)
+        ax.set_xticks([0, 25, 50, 75, 100])
+        ax.set_yticks(range(len(labels)), labels.values())
+        ax.set_ylim(len(labels)-.5, -.5)
+        ax.tick_params(length=0, pad=5)
+        for i, arch in enumerate(labels):
+            acc, sd = np.array(values[arch, task])*100
+            ax.barh(i, acc, height=.54, color='#315674' if arch in MODELS else '#008376')
+            ax.errorbar(acc, i, xerr=sd, color='#be4c13', capsize=3, linewidth=1.5)
+            ax.text(127, i, f'{acc:.2f}'.replace('.', ','), va='center', ha='right', fontsize=9)
+    fig.subplots_adjust(left=.07, right=.985, bottom=.16, top=.78, wspace=.28)
+    fig.suptitle('Точность по целевым токенам, %', x=.025, y=.96, ha='left', fontsize=17, weight='bold')
+    fig.text(.025, .04, 'Синим показаны пять исходных моделей, зелёным — три дополнительные. '
+             'Отрезки показывают ±1 стандартное отклонение по трём запускам.', fontsize=9.5)
+    fig.savefig(out/'recall_8.png', dpi=145)
+    plt.close(fig)
+
+
+def extra_transfer(rows, out):
+    models = [('gdn', 'Gated DeltaNet', '#17344b', 'o'),
+              ('kda', 'Kimi Delta Attention', '#008376', 's'),
+              ('mla', 'MLA', '#bc4808', '^')]
+    fig, axes = plt.subplots(1, 3, figsize=(12, 4.9))
+    for ax, (task, title) in zip(axes, TASKS.items()):
+        ax.set_title(title, loc='left')
+        ax.set_ylim(-5, 105)
+        ax.set_yticks([0, 25, 50, 75, 100])
+        for arch, name, color, marker in models:
+            data = sorted((r for r in rows if r['condition']=='paired' and r['task']==task
+                           and r['arch']==arch), key=lambda r:r['length'])
+            lengths = [r['length'] for r in data]
+            acc = np.array([r['accuracy'] for r in data])*100
+            sd = np.array([r['sd'] for r in data])*100
+            ax.plot(lengths, acc, label=name, color=color, marker=marker, linewidth=2)
+            ax.fill_between(lengths, acc-sd, acc+sd, color=color, alpha=.16, linewidth=0)
+        ax.set_xscale('log', base=2)
+        ax.set_xticks(lengths, [str(l) for l in lengths])
+        ax.set_xlabel('Длина, токены')
+    finish(fig, out/'transfer_4090.png', 'Как меняется точность при росте контекста, %',
+           'Парный тест на RTX 4090, по 1 280 примеров. Линия — среднее по трём инициализациям, заливка — ±1 стандартное отклонение.')
+
+
 def curve(ax, name, x, y, **opts):
     i = ARCH.index(name)
     return ax.plot(x, y, marker='o^sDvx+'[i], color=COLORS[name], label=NAMES[name],

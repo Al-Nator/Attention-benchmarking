@@ -37,7 +37,7 @@ figure{margin:1.4em 0}img{width:100%;height:auto}table{border-collapse:collapse;
 <p>Сравниваем медианы пяти полных цепочек на B = 1. Медиана общей длительности может отличаться от суммы отдельных медиан.</p><article id="chains"></article>
 <p>Профиль для 16 шагов после префикса длины 4 096. Показана первая операция по собственному времени GPU. События операторов и вложенных ядер перекрываются, поэтому их нельзя суммировать.</p><article id="profile"></article></details>
 <h2 id="quality">Какие задачи решают обученные модели</h2>
-<p>45 обучений на RTX 4090, по три инициализации для каждой пары модели и задачи. 20 эпох по 12 800 примеров. Эпоха выбрана по минимальной кросс-энтропии на валидации. Отдельный тест содержит 1 280 примеров. Точность дана по целевым токенам в процентах.</p>
+<p>В первой серии провели 45 обучений на RTX 4090, по три инициализации для каждой пары модели и задачи. 20 эпох по 12 800 примеров. Эпоха выбрана по минимальной кросс-энтропии на валидации. Отдельный тест содержит 1 280 примеров. Точность дана по целевым токенам в процентах.</p>
 <article id="qualitytbl"></article>
 <small>Среднее ± выборочное стандартное отклонение по инициализациям при фиксированных данных. Полное совпадение означает, что все 16 символов в примере Selective Copying восстановлены верно.</small>
 <img src="convergence.png" alt="Кривые обучения на трёх задачах">
@@ -79,6 +79,38 @@ figure{margin:1.4em 0}img{width:100%;height:auto}table{border-collapse:collapse;
 <article id="gqaTable"></article>
 <small>Считаем каждый целевой токен. У длинных примеров меняется и расположение данных, поэтому сравнивайте два режима внутри одной строки.</small>
 </div>
+<div id="rtx" hidden>
+<h2>Gated DeltaNet, Kimi Delta Attention и MLA на RTX 4090</h2>
+<p>Для сравнения повторили MHA, GQA и GLA на той же видеокарте. Здесь измерен один полный слой с шириной 1 024, батч 1 и BF16. Для генерации перед каждым вызовом заново заполняли кеш, время заполнения исключили. Для MLA использовали FlashInfer при генерации и FlashAttention при обработке последовательности.</p>
+<section><label>Режим<select id="rtxMode"><option value="decode">Один токен</option><option value="prefill">Префикс</option><option value="forward_backward">Прямой + обратный</option></select></label>
+<label>Длина<select id="rtxLen"><option>512</option><option>4096</option><option selected>16384</option></select></label></section>
+<article id="rtxTable"></article>
+<small id="rtxInfo"></small>
+<p>Кеш показывает размер полезных тензоров и объём занятой ими памяти. В пик PyTorch входят также параметры и временные буферы. Буфер FlashInfer учитывается отдельно от кеша. Прочерк означает, что показатель не применим или не измерялся.</p>
+<div id="rtxTrain" hidden>
+<h2>Что выучили три дополнительные модели</h2>
+<p>Ещё 27 обучений по протоколу первых пяти моделей. Для каждой задачи взяли среднюю тестовую точность и стандартное отклонение по трём инициализациям. Веса выбрали по минимальной ошибке на валидации. Для Selective Copying отдельно показываем долю полностью восстановленных ответов.</p>
+<article id="rtxQuality"></article>
+<!-- recall comparison -->
+<p>Для сравнения с первой серией совпадают данные, ширина, число блоков и бюджет обучения. Число параметров различается. Эти задачи проверяют память на коротких последовательностях и не показывают качество генерации текста.</p>
+<div id="rtxTransfer" hidden>
+<h2>Как три модели переносят рост контекста</h2>
+<!-- paired RTX -->
+<p>На 257 токенах в парном тесте Overwrite у Kimi Delta Attention 96,85% верных ответов, у Gated DeltaNet 44,06%. На 1 025 токенах у обеих меньше 3%. При этом в MQAR на 1 024 токенах обе сохраняют больше 98% точности.</p>
+<p>В каждой строке проверяем одни и те же веса на 1 280 примерах для каждой длины. В парном тесте ответы фиксированы. В MQAR вопросы перенесены в конец, в Overwrite ключ обновляется в начале, а в Selective Copying полезные символы раздвинуты. Первая числовая колонка даёт контроль на исходном распределении. Сравнивайте длины внутри парного теста.</p>
+<section><label>Задача<select id="rtxTask"><option value="overwrite">Overwrite</option><option value="mqar">MQAR</option><option value="selective_copying">Selective Copying</option></select></label></section>
+<article id="rtxLong"></article>
+<small>Точность по целевым токенам в процентах, среднее ± выборочное стандартное отклонение по трём инициализациям. В заголовках указана длина в токенах.</small>
+</div>
+</div></div>
+<div id="cpu" hidden>
+<h2>Сколько памяти нужно для одного запроса?</h2>
+<p>Дополнительная проверка на CPU. У MLA на позицию приходится 512 чисел сжатого представления и 64 числа позиционного кода. У GQA с четырьмя головами KV на ту же позицию приходится 512 чисел. В такой конфигурации MLA занимает на 12,5% больше места, чем GQA.</p>
+<p>Gated DeltaNet (GDN) и Kimi Delta Attention (KDA) обновляют матрицу фиксированного размера. Для них взяли одно случайное состояние без привязки к длине. GDN управляет забыванием на уровне головы, KDA — отдельно для каждого канала.</p>
+<small id="cpuInfo"></small>
+<article id="cpuTable"></article>
+<p>Время включает чтение готового кеша либо обновление и чтение матрицы. В MLA учтены преобразования запроса и результата для сжатого кеша. Пропущены общие проекции слоя, свёртки, построение кеша и вычисление вентилей. Память учитывает только тензоры состояния. Эти числа нельзя сопоставлять со скоростью полных слоёв на GPU.</p>
+</div>
 <h2 id="check">Как читать результат</h2>
 <p>Для ранжирования используем только строки, где разброс медиан трёх серий относительно общей медианы не превышает 10%. При повторном замере всегда берём повтор. Интервал p10–p90 описывает отдельные вызовы и не является доверительным интервалом среднего.</p>
 <p>Пиковая память относится к аллокатору PyTorch. Кеш и пиковая память отвечают на разные вопросы. Модели имеют одинаковую ширину, но разные числа параметров. Задачи проверяют работу с синтетическими последовательностями. Перенос результатов на другие GPU и языковые модели требует новых замеров.</p>
@@ -99,6 +131,44 @@ function table(id,cols,rows){
  $(id).replaceChildren(t)
 }
 const select=(id,arr)=>$(id).replaceChildren(...arr.map(x=>new Option(x,x)))
+if(d.gpu_4090){
+ $('rtx').hidden=false
+ const gpuNames={...names,gdn:'Gated DeltaNet',kda:'Kimi Delta Attention',mla:'MLA'}
+ function showRtx(){
+  const rows=d.gpu_4090.filter(r=>r.mode===$('rtxMode').value&&r.length===+$('rtxLen').value)
+  table('rtxTable',['Слой','Медиана, мс','p10–p90, мс','Пик, МиБ','Кеш, МиБ','Выделено под кеш, МиБ','Буфер, МиБ','Разброс, %'],
+   rows.map(r=>[gpuNames[r.architecture],r.stable?f(r.latency_p50_ms,3):'Нестабильно',f(r.latency_p10_ms,3)+'–'+f(r.latency_p90_ms,3),mib(r.peak_allocated_bytes),mib(r.state_logical_bytes),mib(r.state_allocated_bytes),mib(r.workspace_bytes),pct(r.spread)]))
+ }
+ $('rtxMode').onchange=showRtx;$('rtxLen').onchange=showRtx;showRtx()
+ $('rtxInfo').textContent='Стабильных точек '+d.gpu_4090.filter(r=>r.stable).length+' из '+d.gpu_4090.length+'. Повторных замеров — '+d.gpu_4090.filter(r=>r.retry).length+'. При разбросе выше 10% медиану исключаем из сравнения.'
+ if(d.quality_4090){
+  $('rtxTrain').hidden=false
+  table('rtxQuality',['Модель','MQAR, %','Overwrite, %','Selective Copying, %','Весь ответ, %'],['gdn','kda','mla'].map(a=>{
+   const scores=['mqar','overwrite','selective_copying'].map(t=>d.quality_4090.find(r=>r.architecture===a&&r.task===t))
+   return [gpuNames[a],...scores.map(r=>pm(r.accuracy,r.sd)),pct(scores[2].exact)]
+  }))
+  if(d.transfer_4090){
+   $('rtxTransfer').hidden=false
+   function showLong(){
+    const rows=d.transfer_4090.filter(r=>r.task===$('rtxTask').value)
+    const cols=rows.filter(r=>r.arch==='gdn')
+    table('rtxLong',['Модель',...cols.map(r=>(r.condition==='original'?'Исходный, ':'')+r.length)],
+     ['gdn','kda','mla'].map(a=>[gpuNames[a],...cols.map(c=>{
+      const r=rows.find(x=>x.arch===a&&x.condition===c.condition&&x.length===c.length)
+      return pm(r.accuracy,r.sd)
+     })]))
+   }
+   $('rtxTask').onchange=showLong;showLong()
+  }
+ }
+}
+if(d.decode_cpu){
+ $('cpu').hidden=false
+ const hw=d.decode_cpu[0]
+ $('cpuInfo').textContent=hw.os+' '+hw.machine+' · PyTorch '+hw.torch+' · FP32 · один поток · батч 1 · 3 серии по 30 замеров. При разбросе выше 10% время исключаем из сравнения.'
+ table('cpuTable',['Метод','Позиций','Состояние, МиБ','Медиана, мкс','p10–p90, мкс','Разброс, %'],
+   d.decode_cpu.map(r=>[r.name,r.length??'Фикс.',f(r.state_KiB/1024),r.stable?f(r.p50_us):'Нестабильно',r.stable?f(r.p10_us)+'–'+f(r.p90_us):'—',pct(r.spread)]))
+}
 const stable=d.timing.filter(r=>r.stable)
 $('counts').textContent=stable.length+' из '+d.timing.length+' конфигураций прошли проверку стабильности. Повторных замеров — '+d.timing.filter(r=>r.retry).length+'.'
 const main=r=>r.dim===64&&r.window===512

@@ -56,6 +56,11 @@ def paired(task, length, n, seed=103):
 
 def logical_bytes(arch, length):
     """Per sequence, two layers, BF16 KV, FP32 recurrent matrices and BF16 KLA z."""
+    if arch in ('gdn', 'kda'):
+        # FP32 delta matrix plus three BF16 short convolution buffers, width 4.
+        return 2 * (16 * 64 * 64 * 4 + 3 * 1024 * 4 * 2)
+    if arch == 'mla':
+        return 2 * length * (512 + 64) * 2
     if arch in ('linear', 'gla'):
         return 2 * (16 * 64 * 64 * 4 + (16 * 64 * 2 if arch == 'linear' else 0))
     heads = {'swa': 4, 'nsa': 1, 'full_mha': 16}[arch]
@@ -110,6 +115,7 @@ def main():
     parser.add_argument('--backend',choices=['cpu','cuda'],default='cpu')
     parser.add_argument('--n',type=int,default=64)
     parser.add_argument('--batch',type=int,default=4)
+    parser.add_argument('--extra', action='store_true', help='Use the 27 GDN, KDA and MLA CUDA checkpoints')
     args = parser.parse_args()
     if not 1 <= args.n <= 1280 or args.batch < 1:
         parser.error('n must be 1..1280 and batch must be positive')
@@ -117,7 +123,11 @@ def main():
     args.out.mkdir(parents=True,exist_ok=True)
     sums = {v:k for k,v in (line.split() for line in (args.weights/'SHA256SUMS').read_text().splitlines())}
     files = sorted(args.weights.glob('*.pt'), key=lambda p:p.stem.split('-')[::-1])
-    if len(files) != 45:
+    if args.extra:
+        expected = {f'{a}-{t}-{s}' for a in ('gdn', 'kda', 'mla') for t in TASKS for s in (42,43,44)}
+        if args.backend != 'cuda' or {p.stem for p in files} != expected:
+            parser.error('Expected CUDA and all 27 extra checkpoints')
+    elif len(files) != 45:
         raise ValueError('Expected all 45 checkpoints')
     for f in files:
         dest = args.out/(f.stem+'.json')

@@ -1,0 +1,116 @@
+[
+  {
+    "architecture": "mla",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "original",
+    "length": 65,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.0703125,
+    "exact": 0.0703125,
+    "position": [
+      0.0703125
+    ],
+    "parameters": 9837568,
+    "logical_bytes": 149760,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mla",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 65,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.012500000186264515,
+    "exact": 0.012500000186264515,
+    "position": [
+      0.012500000186264515
+    ],
+    "parameters": 9837568,
+    "logical_bytes": 149760,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mla",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 129,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.012500000186264515,
+    "exact": 0.012500000186264515,
+    "position": [
+      0.012500000186264515
+    ],
+    "parameters": 9837568,
+    "logical_bytes": 297216,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mla",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 257,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.0078125,
+    "exact": 0.0078125,
+    "position": [
+      0.0078125
+    ],
+    "parameters": 9837568,
+    "logical_bytes": 592128,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mla",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 513,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.010937499813735485,
+    "exact": 0.010937499813735485,
+    "position": [
+      0.010937499813735485
+    ],
+    "parameters": 9837568,
+    "logical_bytes": 1181952,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mla",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 1025,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.007031249813735485,
+    "exact": 0.007031249813735485,
+    "position": [
+      0.007031249813735485
+    ],
+    "parameters": 9837568,
+    "logical_bytes": 2361600,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  }
+]

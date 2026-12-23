@@ -1,0 +1,8 @@
+{
+  "lengths": [512, 4096, 16384],
+  "modes": {
+    "forward_backward": {"1": 16384},
+    "prefill": {"1": 16384},
+    "decode": {"1": 16384}
+  }
+}
