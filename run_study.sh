@@ -27,6 +27,8 @@ done
 "$PY" -u -m training.transfer --backend cuda --n 1280 --batch 16 --weights "$WEIGHTS" --out "$OUT/transfer-cuda"
 "$PY" -u -m training.intervention --cuda --n 1280 --weights "$WEIGHTS" --out "$OUT/intervention-cuda"
 if [[ "${CPU_CHECK:-0}" == 1 ]]; then
+    "$PY" -m training.gqa_control --weights "$WEIGHTS" --out "$OUT/gqa-control/paired.csv"
+    "$PY" -m training.overwrite_distance --weights "$WEIGHTS" --out "$OUT/overwrite-distance"
     "$PY" -m training.transfer --backend cpu --n 64 --batch 4 --weights "$WEIGHTS" --out "$OUT/transfer-cpu"
     "$PY" -m training.intervention --n 128 --weights "$WEIGHTS" --out "$OUT/intervention-cpu"
     "$PY" -m training.transfer --backend cuda --n 64 --batch 16 --weights "$WEIGHTS" --out "$OUT/transfer-control"

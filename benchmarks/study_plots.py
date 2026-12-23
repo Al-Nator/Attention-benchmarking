@@ -134,3 +134,24 @@ def cache_figure(rows,out):
         ax.set_ylim(bottom=0)
     finish(fig,out/'cache.png','Обновление кеша MHA при генерации 128 токенов',
            'Медиана девяти серий с чередованием вариантов. Время слоя включает проекции и чтение истории.')
+
+
+def overwrite_figure(rows, out):
+    """Two protocols have different populations, so use separate axes with one scale."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.5), sharey=True)
+    for ax, protocol, title, labels in [
+        (axes[0], 'original', 'Исходный тест', ['0', '1-3', '4-7', '8+']),
+        (axes[1], 'paired', 'Две записи одного ключа', ['0', '1', '3', '7', '15']),
+    ]:
+        for arch in MODELS:
+            vals = {r['gap']: r['accuracy'] for r in rows
+                    if r['arch'] == arch and r['protocol'] == protocol}
+            curve(ax, arch, range(len(labels)), [100*vals[k] for k in labels])
+        ax.set_title(title, loc='left', color='#17344b')
+        ax.set_xticks(range(len(labels)), [k.replace('-', '–') for k in labels])
+        ax.set_ylim(-2, 103)
+        ax.set_yticks(range(0, 101, 20))
+        ax.set_xlabel('Число записей после обновления', labelpad=9)
+    axes[0].set_ylabel('Правильные ответы, %')
+    finish(fig, out/'overwrite_distance.png', 'Как долго сохраняется новое значение ключа',
+           'Слева 1 280 строк сгруппированы по расстоянию. Справа одни и те же 512 строк на каждой дистанции. Три инициализации, CPU, FP32.')

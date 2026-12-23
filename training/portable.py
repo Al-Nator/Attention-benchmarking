@@ -88,7 +88,7 @@ def predict(weights, arch, tokens, mask, *, intervene=False):
             return F.linear(inputs, weights[prefix+name+'.weight'], weights.get(prefix+name+'.bias'))
 
         q, k, v = [heads(proj(c+'_proj')) for c in 'qkv']
-        if arch in ('full_mha', 'swa', 'nsa'):
+        if arch in ('full_mha', 'full_gqa', 'swa', 'nsa'):
             q, k = rope(q), rope(k)
             if arch == 'nsa':
                 gates = heads(proj('g_proj'), 3)
@@ -97,6 +97,8 @@ def predict(weights, arch, tokens, mask, *, intervene=False):
                 o = nsa(q, k, v, gates)
             elif arch == 'swa':
                 o = swa(q, k, v, intervene=intervene)
+            elif arch == 'full_gqa':
+                o = F.scaled_dot_product_attention(q, k, v, is_causal=True, enable_gqa=True)
             else:
                 o = attention(q, k, v)
         elif arch == 'linear':

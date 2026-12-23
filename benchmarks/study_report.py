@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 from benchmarks.study_data import load, export, NAMES
-from benchmarks.study_plots import gpu_figures, quality_figures, cache_figure
+from benchmarks.study_plots import gpu_figures, quality_figures, cache_figure, overwrite_figure
 
 
 def render(data, out):
@@ -17,6 +17,12 @@ def render(data, out):
     quality_figures(data, out)
     cache_figure(data['cache'], out)
     template = Path(__file__).with_name('study.html').read_text()
+    if 'overwrite_distance' in data:
+        overwrite_figure(data['overwrite_distance'], out)
+    else:
+        before, tail = template.split('<!-- overwrite start -->')
+        template = before + tail.split('<!-- overwrite end -->')[1]
+        template = template.replace('<a href="#overwrite">Перезапись</a>', '')
     plots = {}
     for p in sorted(out.glob('*.png')):
         url = 'data:image/png;base64,' + base64.b64encode(p.read_bytes()).decode('ascii')

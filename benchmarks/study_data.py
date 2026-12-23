@@ -9,6 +9,8 @@ from statistics import median, mean, stdev
 import numpy as np
 
 from benchmarks.study import ARCH, MODES, grid
+from benchmarks.overwrite_report import summarize as overwrite_summary
+from training.gqa_control import LONG, N, inputs as gqa_inputs
 from training.recall_report import audit, summary, MODELS, TASKS, SEEDS
 from training.transfer import LENGTHS, logical_bytes
 
@@ -242,6 +244,36 @@ def verify_manifest(root, manifest):
     return checked
 
 
+def gqa_summary(path, weights):
+    hashes = {p: h for h, p in (line.split() for line in
+              (weights/'SHA256SUMS').read_text().splitlines())}
+    with path.open() as stream:
+        rows = list(csv.DictReader(stream))
+    require(len(rows) == len(LONG)*2*len(SEEDS) and len({r['torch'] for r in rows}) == 1,
+            'Incomplete GQA controls or mixed PyTorch versions')
+    result = []
+    for task in LONG:
+        for split, x, y in gqa_inputs(task):
+            part = [r for r in rows if (r['task'], r['split']) == (task, split)]
+            require(sorted(int(r['seed']) for r in part) == sorted(SEEDS), 'GQA seeds')
+            n = int((y != -100).sum())
+            for r in part:
+                name = f"swa-{task}-{r['seed']}.pt"
+                a, b, changed = (int(r[k]) for k in ('swa_correct', 'gqa_correct', 'changed'))
+                error = float(r['max_abs'])
+                require(r['sha256'] == hashes[name] and int(r['examples']) == N and
+                        int(r['length']) == x.shape[1] and int(r['targets']) == n and
+                        0 <= a <= n and 0 <= b <= n and abs(a-b) <= changed <= min(n, 2*n-a-b)
+                        and math.isfinite(error) and error >= 0 and (error > 0 or changed == 0),
+                        f'Invalid GQA comparison for {name}')
+            result.append(dict(task=task, split=split, length=x.shape[1], targets=n*len(part),
+                               swa=mean(int(r['swa_correct'])/n for r in part),
+                               gqa=mean(int(r['gqa_correct'])/n for r in part),
+                               changed=sum(int(r['changed']) for r in part),
+                               max_abs=max(float(r['max_abs']) for r in part)))
+    return result
+
+
 def load(root, weights):
     if (root/'STUDY_SHA256SUMS').exists():
         verify_manifest(root, root/'STUDY_SHA256SUMS')
@@ -290,6 +322,17 @@ def load(root, weights):
                 controls.append(dict(arch=run['model'],task=run['task'],seed=run['seed'],
                                      length=x['length'],condition=x['condition'],cpu=x['accuracy'],
                                      cuda=y['accuracy'],abs_pp=100*abs(x['accuracy']-y['accuracy'])))
+    extra = {}
+    if (root/'gqa-control').is_dir():
+        extra['gqa_control'] = gqa_summary(root/'gqa-control'/'paired.csv', weights)
+    distance_dir = root/'overwrite-distance'
+    if distance_dir.is_dir():
+        manifest = distance_dir/'SHA256SUMS'
+        expected = {f'{a}-overwrite-{s}.json' for a in MODELS for s in SEEDS}
+        require({line.split(maxsplit=1)[1] for line in manifest.read_text().splitlines()} == expected
+                and verify_manifest(distance_dir, manifest) == len(expected), 'distance manifest')
+        extra['overwrite_distance'] = overwrite_summary(distance_dir, weights, runs)
     return dict(timing=rows, speedup=pairs(rows), transfer=paired, positions=positions, lr=lr_sweep(root),
                 intervention=intervention(root), cache=cache_study(root), train=train, profile=profile,
-                chain=chain, runs=runs, groups=summary(runs), **({'control':controls} if controls else {}))
+                chain=chain, runs=runs, groups=summary(runs), **extra,
+                **({'control':controls} if controls else {}))
