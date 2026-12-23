@@ -1,0 +1,3 @@
+# Official release wheels for the Linux x86_64, CPython 3.12, torch 2.9 CUDA 12 study environment.
+https://github.com/Dao-AILab/causal-conv1d/releases/download/v1.7.0/causal_conv1d-1.7.0%2Bcu12torch2.9cxx11abiTRUE-cp312-cp312-linux_x86_64.whl --hash=sha256:506b7a7c7d89790340b99bac53be5a292237d71d4ac9f1ef1ac5ad98cdcc30c1
+https://github.com/state-spaces/mamba/releases/download/v2.3.2.post1/mamba_ssm-2.3.2.post1%2Bcu12torch2.9cxx11abiTRUE-cp312-cp312-linux_x86_64.whl --hash=sha256:8fd21085d668a3bdbb1f7903c81f64434d7ed2c763240f8328a465a42370a7b6

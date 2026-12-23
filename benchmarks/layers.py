@@ -109,7 +109,8 @@ def benchmark(args, row):
 
 def result_row(name, mode, batch, length):
     decode = mode == "decode"
-    sizes = {"mla": {**MLA_SIZES, "kv_lora_rank": 512}, "nsa": NSA_SIZES,
+    sizes = {"mamba": {"d_state": 16, "d_conv": 4, "expand": 2},
+             "mla": {**MLA_SIZES, "kv_lora_rank": 512}, "nsa": NSA_SIZES,
              "swa": {"window_size": 512}}.get(name, {})
     kv_heads = {"nsa": 1, "full_mqa": 1, "swa": 4, "full_gqa": 4}.get(name, 16)
     row = dict.fromkeys(("gpu", "environment_id", "backend", "num_parameters",
@@ -124,6 +125,8 @@ def result_row(name, mode, batch, length):
                dtype="bf16", commit=git_commit(), series="F" if decode else "A",
                timing_method="cuda_events", cache_policy="fresh_prefill" if decode else None,
                config_id=f"{name}-{mode}-b{batch}-len{length}", error=None)
+    if name == "mamba":
+        row.update(H_q=None, H_kv=None, d_k=None, d_v=None)
     row.update(state_dtype=None, state_layout=None, state_logical_bytes=None,
                state_allocated_bytes=None, workspace_bytes=None, compile_mode="eager",
                time_compile_ms=None)

@@ -1,12 +1,15 @@
-FROM nvidia/cuda:12.8.1-runtime-ubuntu22.04
-
-RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev ca-certificates git \
+# CUDA 12.8 runtime libraries come from the locked PyTorch wheels.
+FROM python:3.12.11-slim-bookworm
+RUN test "$(uname -m)" = x86_64 && apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev ca-certificates git \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.9.21 /uv /usr/local/bin/uv
 
 WORKDIR /app
+ENV UV_NO_CACHE=1 UV_HTTP_TIMEOUT=300 UV_CONCURRENT_DOWNLOADS=4
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --python 3.12
+RUN uv sync --frozen --python /usr/local/bin/python
+COPY requirements-mamba.txt ./
+RUN uv pip install --no-deps --require-hashes -r requirements-mamba.txt && uv pip check
 
 COPY . .
 ARG REVISION=unknown

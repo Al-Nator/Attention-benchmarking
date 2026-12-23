@@ -56,6 +56,8 @@ def paired(task, length, n, seed=103):
 
 def logical_bytes(arch, length):
     """Per sequence, two layers, BF16 KV, FP32 recurrent matrices and BF16 KLA z."""
+    if arch == 'mamba':
+        return 2 * (2 * 1024) * (4 + 16) * 2
     if arch in ('gdn', 'kda'):
         # FP32 delta matrix plus three BF16 short convolution buffers, width 4.
         return 2 * (16 * 64 * 64 * 4 + 3 * 1024 * 4 * 2)
@@ -63,7 +65,7 @@ def logical_bytes(arch, length):
         return 2 * length * (512 + 64) * 2
     if arch in ('linear', 'gla'):
         return 2 * (16 * 64 * 64 * 4 + (16 * 64 * 2 if arch == 'linear' else 0))
-    heads = {'swa': 4, 'nsa': 1, 'full_mha': 16}[arch]
+    heads = {'swa': 4, 'nsa': 1, 'full_mha': 16, 'full_gqa': 4, 'full_mqa': 1}[arch]
     retained = min(length, 512) if arch == 'swa' else length
     return 2 * retained * heads * 64 * 2 * 2
 
@@ -115,7 +117,9 @@ def main():
     parser.add_argument('--backend',choices=['cpu','cuda'],default='cpu')
     parser.add_argument('--n',type=int,default=64)
     parser.add_argument('--batch',type=int,default=4)
-    parser.add_argument('--extra', action='store_true', help='Use the 27 GDN, KDA and MLA CUDA checkpoints')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--extra', action='store_true', help='Use the 27 GDN, KDA and MLA CUDA checkpoints')
+    group.add_argument('--extension', action='store_true', help='Use the 27 GQA, MQA and Mamba CUDA checkpoints')
     args = parser.parse_args()
     if not 1 <= args.n <= 1280 or args.batch < 1:
         parser.error('n must be 1..1280 and batch must be positive')
@@ -123,8 +127,9 @@ def main():
     args.out.mkdir(parents=True,exist_ok=True)
     sums = {v:k for k,v in (line.split() for line in (args.weights/'SHA256SUMS').read_text().splitlines())}
     files = sorted(args.weights.glob('*.pt'), key=lambda p:p.stem.split('-')[::-1])
-    if args.extra:
-        expected = {f'{a}-{t}-{s}' for a in ('gdn', 'kda', 'mla') for t in TASKS for s in (42,43,44)}
+    if args.extra or args.extension:
+        cohort = ('gdn', 'kda', 'mla') if args.extra else ('full_gqa', 'full_mqa', 'mamba')
+        expected = {f'{a}-{t}-{s}' for a in cohort for t in TASKS for s in (42,43,44)}
         if args.backend != 'cuda' or {p.stem for p in files} != expected:
             parser.error('Expected CUDA and all 27 extra checkpoints')
     elif len(files) != 45:

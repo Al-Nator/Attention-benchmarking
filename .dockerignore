@@ -9,3 +9,6 @@ results
 .env*
 .DS_Store
 .venv-cpu
+
+*.pptx
+*.patch

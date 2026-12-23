@@ -6,6 +6,7 @@ from fla import layers as fla
 from src.models.fla_wrapper import FLAWrapper
 from src.models.full_attention.optimized import FlashAttention
 from src.models.mla.optimized import LatentAttention
+from src.models.mamba import MambaLayer
 
 HEAD_DIM = 64
 
@@ -22,6 +23,7 @@ def fla_layer(layer_class, d_model, num_heads, **args):
 
 # name -> function(d_model, num_heads) creating the layer
 LAYERS = {
+    "mamba": lambda d, h: MambaLayer(d),
     # FLA 0.6.0 Attention + FlashAttention-2, with each variant selected by configuration.
     # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/attn.py
     "full_mha": lambda d, h: FlashAttention(d, h),
