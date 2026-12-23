@@ -28,13 +28,15 @@ def spread(samples):
     return (max(centers) - min(centers)) / median(v for s in samples for v in s)
 
 
-def measure(job, retry=False):
+def measure(job, retry=False, *, warmup=None):
     from benchmarks.layers import benchmark, result_row
     name, mode, batch, length = job
     row = result_row(*job)
     gpu = torch.cuda.get_device_name()
     settings = dict(architecture=name, mode=mode, batch=batch, length=length,
                     seed=42, series=3, repeats=60 if retry else 30, warmup=20 if retry else 10)
+    if warmup is not None:
+        settings["warmup"] = warmup
     row.update(gpu=gpu, environment_id=f"{gpu}:torch-{torch.__version__}:cuda-{torch.version.cuda}",
                commit=row["commit"] or os.getenv("STUDY_COMMIT"), retry=retry, seed=42,
                warmup=settings["warmup"], repeat_series=3, repeats=settings["repeats"])

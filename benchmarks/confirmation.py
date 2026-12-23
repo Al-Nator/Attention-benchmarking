@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import os
 from pathlib import Path
 import time
 
@@ -30,16 +31,24 @@ def plan(original=None):
 
 
 def main():
+    from benchmarks.measure import git_commit
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--warmup", type=int, choices=(20, 100), default=20)
     args = parser.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
+    revision = git_commit() or os.environ["STUDY_COMMIT"]
     for job, unstable in plan().items():
         target = args.out / ("{}-{}-b{}-l{}.json".format(*job))
-        if target.exists() and json.loads(target.read_text())["status"] == "OK":
-            continue
+        if target.exists():
+            saved = json.loads(target.read_text())
+            if saved["warmup"] != args.warmup or saved["commit"] != revision:
+                raise ValueError("Choose a fresh directory for a different protocol or revision")
+            if saved["status"] == "OK":
+                continue
         print(time.strftime("%FT%T"), target.name, flush=True)
-        row = measure(job, retry=True)  # 20 warmups and 3 x 60 for every case
+        row = measure(job, retry=True, warmup=args.warmup)
         row["original_unstable"] = unstable
         tmp = target.with_suffix(".tmp")
         tmp.write_text(json.dumps(row, allow_nan=False) + "\n")
