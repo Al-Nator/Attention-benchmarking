@@ -4,12 +4,12 @@ import argparse
 import json
 import os
 import platform
-import subprocess
 import sys
 from importlib.metadata import PackageNotFoundError, version
 
 import torch
 
+from benchmarks.measure import git_commit, measure, positive_int
 from benchmarks.kernel_cases import (
     ARCHITECTURES,
     BACKENDS,
@@ -25,13 +25,6 @@ from src.metrics import relative_rms
 
 class NumericalFailure(Exception):
     """The kernel did not match the PyTorch oracle."""
-
-
-def positive_int(value):
-    value = int(value)
-    if value < 1:
-        raise argparse.ArgumentTypeError("expected a positive integer")
-    return value
 
 
 def parse_args():
@@ -75,45 +68,6 @@ def timed_call(kernel, inputs, backward):
         return torch.autograd.grad(kernel(*inputs), inputs, grad_outputs=upstream)
 
     return step
-
-
-def measure(call, warmup, series, repeats):
-    for _ in range(warmup):
-        call()
-    torch.cuda.synchronize()
-
-    samples = []
-    for _ in range(series):
-        starts = [torch.cuda.Event(enable_timing=True) for _ in range(repeats)]
-        ends = [torch.cuda.Event(enable_timing=True) for _ in range(repeats)]
-        for start, end in zip(starts, ends):
-            start.record()
-            call()
-            end.record()
-        torch.cuda.synchronize()
-        samples.append([start.elapsed_time(end) for start, end in zip(starts, ends)])
-
-    torch.cuda.reset_peak_memory_stats()
-    allocated_before = torch.cuda.memory_allocated()
-    free_before, total = torch.cuda.mem_get_info()
-    output = call()
-    torch.cuda.synchronize()
-    allocated = torch.cuda.max_memory_allocated()
-    reserved = torch.cuda.max_memory_reserved()
-    free_after, _ = torch.cuda.mem_get_info()
-    del output
-
-    all_samples = torch.tensor(samples, device="cpu").flatten()
-    p10, p50, p90 = torch.quantile(all_samples, torch.tensor([0.1, 0.5, 0.9])).tolist()
-    return {
-        "latency_p10_ms": p10, "latency_p50_ms": p50, "latency_p90_ms": p90,
-        "latency_samples_ms": samples,
-        "allocated_before_bytes": allocated_before,
-        "peak_allocated_bytes": allocated, "peak_reserved_bytes": reserved,
-        "incremental_peak_bytes": allocated - allocated_before,
-        "device_used_before_bytes": total - free_before,
-        "device_used_after_bytes": total - free_after,
-    }
 
 
 def run(args, result):
@@ -163,16 +117,6 @@ def installed_version(package):
         return version(package)
     except PackageNotFoundError:
         return None
-
-
-def git_commit():
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"], capture_output=True, check=False, text=True
-        )
-    except FileNotFoundError:
-        return None
-    return result.stdout.strip() if result.returncode == 0 else None
 
 
 def main():

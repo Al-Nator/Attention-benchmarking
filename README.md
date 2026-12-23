@@ -6,18 +6,21 @@
 
 - [`src/models/`](src/models/) — общий интерфейс и реестр слоёв FLA. Для MLA добавлен адаптер сжатого кеша под FlashInfer.
 - [`src/kernels/`](src/kernels/) — адаптеры готовых ядер FLA, FA2, SDPA и FA4.
-- [`benchmarks/`](benchmarks/) — замеры ядер и отдельных слоёв SWA/NSA с FA2 baselines.
-- [`configs/`](configs/) — smoke и серии A/F для SWA/NSA.
+- [`benchmarks/`](benchmarks/) — замеры целых слоёв и готовых ядер.
+
 - [`src/metrics.py`](src/metrics.py) — относительная RMS-ошибка для проверки численной точности.
 - [`tests/`](tests/) — проверки численной точности, каузальности, градиентов и декодирования.
+- [`src/tasks/`](src/tasks/) — генераторы синтетических задач MQAR, Overwrite и Selective Copying.
 - [`docs/`](docs/) — [список архитектур](docs/architectures.md), [протокол замеров](docs/benchmark_protocol.md), [план реализации](docs/plan.md) и [заметки по архитектурам](docs/research/).
 - [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock), [`Dockerfile`](Dockerfile) — зависимости и настройка окружения.
+- [`configs/`](configs/) — сетка замеров и настройки задач.
+- [`training/`](training/) — обучение и оценка по [протоколу](docs/training_protocol.md).
 
-Пока пустые каталоги:
+Каталоги для результатов
 
 - [`results/metrics/`](results/metrics/) и [`results/figures/`](results/figures/) — результаты замеров и графики.
-- [`training/`](training/) и [`src/tasks/`](src/tasks/) — код обучения и синтетические задачи.
 - [`presentation/`](presentation/) — материалы презентации.
+
 
 ## Эксперименты SWA и NSA
 
@@ -43,6 +46,26 @@ uv run --frozen --with 'matplotlib==3.10.0' python -m benchmarks.sparse_report -
 
 Наличие скриптов не означает прохождение CUDA-проверок: опубликованные измерения должны
 сопровождаться JSONL, manifest и логами фактического GPU-прогона.
+
+## Замеры слоёв
+
+Запуск из корня проекта в CUDA-окружении. `--length` задаёт длину префикса, для decode измеряется один следующий токен.
+
+```bash
+python -m benchmarks.layers --architecture gdn --mode decode --batch 1 --length 512
+python -m benchmarks.layer_sweep --architecture full_mha gdn > results/metrics/layers.jsonl
+```
+
+Сетка A/F находится в [configs/layers.json](configs/layers.json). Каждая точка запускается в отдельном процессе. Для короткой проверки одного слоя подходят `--warmup 1 --series 1 --repeats 2`.
+
+## Обучение и оценка
+
+```bash
+python -m training.train --architecture full_mha --task mqar > results/metrics/mha-mqar.jsonl
+```
+
+Аргумент `--task` принимает `mqar`, `overwrite`, `selective_copying`. Параметры генераторов заданы в [configs/tasks.json](configs/tasks.json). Метрики, выбор весов и бюджет эксперимента описаны в [протоколе обучения](docs/training_protocol.md).
+
 
 ## Замеры ядер
 
@@ -71,3 +94,27 @@ python -m pytest tests/test_attention_backends.py
 ```
 
 Если установлено несколько версий CUDA Toolkit, укажите нужную через `CUDA_HOME`.
+
+## Синтетические задачи
+
+Генераторы возвращают пару CPU-тензоров `torch.long` формы `[num_examples, seq_len]`.
+Для loss используйте логиты и метки на одних и тех же позициях с `ignore_index=-100`.
+Для обучения и оценки передавайте разные seed. Для всех трёх задач подходят целые seed от 0 до 2³²−1.
+
+```python
+from src.tasks import generate_mqar, generate_overwrite, generate_selective_copying
+
+inputs, labels = generate_mqar(num_examples=32, vocab_size=128, seq_len=64, seed=42)
+inputs, labels = generate_overwrite(
+    num_examples=32, vocab_size=128, seq_len=65, num_keys=8, seed=42
+)
+inputs, labels = generate_selective_copying(
+    num_examples=32, vocab_size=16, seq_len=256, num_tokens_to_copy=16, seed=42
+)
+```
+
+- MQAR оценивается на позициях запросов. `num_kv_pairs` задаёт число пар и запросов, `num_passes` — число повторов контекста. При `power_a=1` позиции запросов выбираются равномерно, а `random_non_queries` включает шум в незанятых позициях. [Zoology](https://arxiv.org/abs/2312.04927)
+- В Overwrite нечётная длина последовательности вмещает пары «ключ–значение» и один финальный запрос. При `replace=True` ответом служит последнее записанное значение. Малый `num_keys` относительно числа записей повышает частоту перезаписи запрошенного ключа. `replace=False` даёт обычный associative recall. [Fast Weight Transformers](https://proceedings.mlr.press/v139/schlag21a.html)
+- Selective Copying вставляет пустые токены, сохраняя порядок исходных. Ответы оцениваются на пустых позициях после маркера. [MAD-Lab](https://arxiv.org/abs/2403.17844)
+
+Ревизии исходников указаны в модулях. Тексты лицензий лежат в [`src/tasks/licenses/`](src/tasks/licenses/).
