@@ -1,0 +1,57 @@
+{
+  "architectures": [
+    "full_mha",
+    "linear",
+    "gla"
+  ],
+  "defaults": {
+    "heads": 16,
+    "head_dim": 64,
+    "dtype": "bf16",
+    "window": 512,
+    "block_size": 64,
+    "block_counts": 16,
+    "seed": 42
+  },
+  "timeout_seconds": 900,
+  "measurement": {
+    "warmup": 10,
+    "warmup_ms": 300,
+    "repeats": 30,
+    "series": 3,
+    "series_ms": 500
+  },
+  "series": [
+    {
+      "name": "A_quick",
+      "modes": [
+        "forward_backward",
+        "prefill"
+      ],
+      "batches": [
+        1,
+        4
+      ],
+      "lengths": [
+        512,
+        4096,
+        16384
+      ]
+    },
+    {
+      "name": "F_quick",
+      "modes": [
+        "decode"
+      ],
+      "batches": [
+        1,
+        4
+      ],
+      "lengths": [
+        512,
+        4096,
+        16384
+      ]
+    }
+  ]
+}

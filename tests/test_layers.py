@@ -53,17 +53,19 @@ def test_decode_matches_forward(layer):
     """Prefill followed by step-by-step decoding must reproduce one full pass."""
     if getattr(layer, "decode_backend", None) == "flashinfer_fa2":
         pytest.importorskip("flashinfer.mla")
-    steps = 8
+    steps = 32
     x = random_input(LENGTH + steps)
 
     layer.eval()
     with torch.no_grad():
         expected = layer(x)
         y, state = layer.prefill(x[:, :LENGTH], reserve=steps)
-        outputs = [y]
+        assert relative_rms(y, expected[:, :LENGTH]) < TOLERANCE
+        outputs = []
         for t in range(LENGTH, LENGTH + steps):
             y_t, state = layer.decode_step(x[:, t : t + 1], state)
+            assert relative_rms(y_t, expected[:, t : t + 1]) < TOLERANCE
             outputs.append(y_t)
 
-    assert relative_rms(torch.cat(outputs, dim=1), expected) < TOLERANCE
+    assert relative_rms(torch.cat(outputs, dim=1), expected[:, LENGTH:]) < TOLERANCE
     assert layer.state_bytes(state) > 0

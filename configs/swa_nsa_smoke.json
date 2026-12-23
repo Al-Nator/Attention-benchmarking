@@ -1,0 +1,7 @@
+{
+  "architectures": ["full_mha", "full_gqa", "full_mqa", "swa", "nsa"],
+  "defaults": {"heads": 16, "head_dim": 64, "dtype": "bf16", "window": 512, "block_size": 64, "block_counts": 16, "seed": 42},
+  "timeout_seconds": 900,
+  "measurement": {"warmup": 10, "warmup_ms": 100, "repeats": 30, "series": 3, "series_ms": 200},
+  "series": []
+}

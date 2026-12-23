@@ -1,0 +1,79 @@
+{
+  "architectures": [
+    "full_mha",
+    "linear",
+    "gla"
+  ],
+  "defaults": {
+    "heads": 16,
+    "head_dim": 64,
+    "dtype": "bf16",
+    "window": 512,
+    "block_size": 64,
+    "block_counts": 16,
+    "seed": 42
+  },
+  "timeout_seconds": 900,
+  "measurement": {
+    "warmup": 10,
+    "warmup_ms": 300,
+    "repeats": 30,
+    "series": 3,
+    "series_ms": 500
+  },
+  "series": [
+    {
+      "name": "A",
+      "modes": [
+        "forward_backward",
+        "prefill"
+      ],
+      "batches": [
+        1,
+        4,
+        16
+      ],
+      "lengths": [
+        128,
+        512,
+        1024,
+        2048,
+        4096,
+        8192,
+        16384,
+        32768,
+        65536
+      ],
+      "max_length_by_batch": {
+        "16": 8192,
+        "4": 32768
+      }
+    },
+    {
+      "name": "F",
+      "modes": [
+        "decode"
+      ],
+      "batches": [
+        1,
+        4,
+        16,
+        32
+      ],
+      "lengths": [
+        128,
+        512,
+        1024,
+        2048,
+        4096,
+        8192,
+        16384,
+        32768,
+        65536
+      ],
+      "max_length_by_batch": {
+        "32": 16384
+      }
+    }
+  ]
+}
