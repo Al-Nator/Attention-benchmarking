@@ -1,0 +1,1 @@
+{"architecture": "linear", "task": "overwrite", "lr": "0.0003", "epoch": 6, "test_seed": 104, "test": {"loss": 4.446242237091065, "accuracy": 0.0625, "exact_match": 0.0625, "examples": 1280, "targets": 1280, "changed_examples": 1246, "changed_accuracy": 0.06420545746388442}}

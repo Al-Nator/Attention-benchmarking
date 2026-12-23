@@ -1,0 +1,134 @@
+[
+  {
+    "architecture": "swa",
+    "task": "mqar",
+    "seed": 44,
+    "epoch": 20,
+    "condition": "original",
+    "length": 64,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 1.0,
+    "exact": 1.0,
+    "position": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "parameters": 5773312,
+    "logical_bytes": 131072,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "swa",
+    "task": "mqar",
+    "seed": 44,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 64,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.9921875,
+    "exact": 0.96875,
+    "position": [
+      1.0,
+      0.984375,
+      1.0,
+      0.984375
+    ],
+    "parameters": 5773312,
+    "logical_bytes": 131072,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "swa",
+    "task": "mqar",
+    "seed": 44,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 128,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.94140625,
+    "exact": 0.78125,
+    "position": [
+      0.96875,
+      0.90625,
+      0.953125,
+      0.9375
+    ],
+    "parameters": 5773312,
+    "logical_bytes": 262144,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "swa",
+    "task": "mqar",
+    "seed": 44,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 192,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.92578125,
+    "exact": 0.765625,
+    "position": [
+      0.96875,
+      0.921875,
+      0.90625,
+      0.90625
+    ],
+    "parameters": 5773312,
+    "logical_bytes": 393216,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "swa",
+    "task": "mqar",
+    "seed": 44,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 512,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.6015625,
+    "exact": 0.15625,
+    "position": [
+      0.59375,
+      0.6875,
+      0.625,
+      0.5
+    ],
+    "parameters": 5773312,
+    "logical_bytes": 1048576,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "swa",
+    "task": "mqar",
+    "seed": 44,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 1024,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.0078125,
+    "exact": 0.0,
+    "position": [
+      0.015625,
+      0.0,
+      0.0,
+      0.015625
+    ],
+    "parameters": 5773312,
+    "logical_bytes": 1048576,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  }
+]

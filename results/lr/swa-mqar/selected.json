@@ -1,0 +1,1 @@
+{"architecture": "swa", "task": "mqar", "lr": "0.001", "epoch": 10, "test_seed": 104, "test": {"loss": 0.021134314127266407, "accuracy": 0.995703125, "exact_match": 0.9828125, "examples": 1280, "targets": 5120}}

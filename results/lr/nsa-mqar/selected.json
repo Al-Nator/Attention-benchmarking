@@ -1,0 +1,1 @@
+{"architecture": "nsa", "task": "mqar", "lr": "0.0003", "epoch": 10, "test_seed": 104, "test": {"loss": 0.07926112962886692, "accuracy": 0.978515625, "exact_match": 0.915625, "examples": 1280, "targets": 5120}}

@@ -1,0 +1,1 @@
+{"architecture": "full_mha", "task": "overwrite", "lr": "0.0003", "epoch": 2, "test_seed": 104, "test": {"loss": 4.151666784286499, "accuracy": 0.103125, "exact_match": 0.103125, "examples": 1280, "targets": 1280, "changed_examples": 1246, "changed_accuracy": 0.1043338683788122}}

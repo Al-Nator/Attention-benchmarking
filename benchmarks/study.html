@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Внимание — время, память и качество</title>
+<style>
+:root{color:#122d3c;background:#fafaf6;font:17px/1.53 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{margin:0}main,header div{max-width:1180px;margin:auto;padding:35px 5%}header{color:#fff;background:#0c2a36}
+h1{font-size:clamp(2rem,4vw,3.8rem);line-height:1.04;max-width:21em;margin:.42em 0;letter-spacing:-.04em}
+h2{font-size:1.7rem;margin:2.1em 0 .4em;line-height:1.2}p{max-width:84ch}a{color:#006e64}nav,section{display:flex;flex-wrap:wrap;gap:12px 24px}nav a,header small{color:#87e8d5}
+small{display:block;color:#435c62}select{font:inherit;color:#12333d;border:1px solid #9db8b7;border-radius:4px;padding:.3em .6em;background:white;display:block}label{font-size:.92em;font-weight:600}
+figure{margin:1.4em 0}img{width:100%;height:auto}table{border-collapse:collapse;font-size:.88rem;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;border-bottom:1px solid #cfdddb;white-space:nowrap;padding:.58em .72em}th{background:#e2eeeb}th:first-child,td:first-child{text-align:left}tbody tr:hover{background:#e6f4f0}article{overflow:auto;margin:1.1em 0}strong{color:#00685b}summary{cursor:pointer}details{margin-top:20px}footer{margin:4em 0 2em}#counts{font-weight:600}b{color:#b6451a}code{font-size:.87em}
+</style>
+<header><div><small>ИТМО  /  Эффективные модели  /  2026</small>
+<h1>Когда меньший кеш ускоряет модель?</h1>
+<p>Сравниваем семь механизмов внимания на одной A100. Для пяти проверяем, что модель запомнила после обучения и что она воспроизводит на длинном контексте.</p>
+<nav><a href="#speed">Скорость</a><a href="#cache">Кеш</a><a href="#quality">Обучение</a><a href="#distance">Длинная память</a><a href="#check">Проверки</a></nav></div></header>
+<main>
+<h2 id="speed" style="margin-top:0">Сколько стоит один слой</h2>
+<p id="counts"></p>
+<p>BF16, ширина 1 024. Время слоя измерено CUDA Events. В режиме генерации выдаём один токен на каждую последовательность. Восстановление исходного кеша вынесено за пределы таймера. Прямой и обратный проходы измерены без оптимизатора.</p>
+<section><label>Режим<select id="mode"><option value="prefill">Префикс</option><option value="decode">Один токен</option><option value="forward_backward">Прямой + обратный</option></select></label>
+<label>Батч<select id="batch"><option>1</option><option>4</option><option>16</option></select></label>
+<label>Длина<select id="length"></select></label>
+<label>График<select id="metric"><option value="latency_p50_ms">Время</option><option value="throughput_tokens_s">Скорость</option><option value="peak_allocated_bytes">Пик памяти</option></select></label></section>
+<article id="perf" aria-live="polite"></article>
+<small>Отношение медиан MHA и выбранного метода. Значение выше 1 означает ускорение. Звёздочка означает, что p90 метода ниже p10 MHA. В последнем столбце указаны полезный объём состояния и размер удерживаемых хранилищ в МиБ для всего батча. При генерации состояние измерено до добавления токена.</small>
+<figure><img id="speedplot" alt="Масштабирование по длине контекста в трёх режимах"></figure>
+<details><summary>Где преимущество сохраняется при удвоении длины</summary>
+<p>Для каждой пары показаны первые две соседние длины, на которых p90 кандидата ниже p10 базовой модели. Порог описывает только измеренную сетку. Отсутствие пары не исключает локального ускорения.</p><article id="cross"></article></details>
+<details><summary>Размер головы и ширина окна при B = 1 и L = 4 096</summary>
+<p>При изменении размерности головы меняется их число. Для SWA меняется и число KV-голов. Переключатель режима выше управляет этой таблицей.</p><article id="ablation"></article></details>
+<h2 id="cache">Цена обновления кеша</h2>
+<p>Сравнили три способа добавить 128 токенов к префиксу MHA. Вариант FLA расширяет кеш конкатенацией. В двух других вариантах мы заранее резервируем свободные позиции и заполняем их через PyTorch либо одно ядро Triton. Учитываем время Python, проекций и чтения кеша. Порядок трёх реализаций меняется от серии к серии.</p>
+<img src="cache.png" alt="Задержка при трёх способах обновления кеша MHA">
+<article id="kv"></article>
+<p>Для KLA последний срез нормализатора может сохранять связь со всем префиксом. Копируем его только тогда, когда хранилище больше самого среза. После 128 шагов оба варианта занимают одинаковый объём.</p><article id="compact"></article>
+<details><summary>128 последовательных шагов и профиль GPU</summary>
+<p>Сравниваем медианы пяти полных цепочек на B = 1. Медиана общей длительности может отличаться от суммы отдельных медиан.</p><article id="chains"></article>
+<p>Профиль для 16 шагов после префикса длины 4 096. Показана первая операция по собственному времени GPU. События операторов и вложенных ядер перекрываются, поэтому их нельзя суммировать.</p><article id="profile"></article></details>
+<h2 id="quality">Какие задачи решают обученные модели</h2>
+<p>45 обучений на RTX 4090, по три инициализации для каждой пары модели и задачи. 20 эпох по 12 800 примеров. Эпоха выбрана по минимальной кросс-энтропии на валидации. Отдельный тест содержит 1 280 примеров. Точность дана по целевым токенам в процентах.</p>
+<article id="qualitytbl"></article>
+<small>Среднее ± выборочное стандартное отклонение по инициализациям при фиксированных данных. Полное совпадение означает, что все 16 символов в примере Selective Copying восстановлены верно.</small>
+<img src="convergence.png" alt="Кривые обучения на трёх задачах">
+<details><summary>Проверка переобучения одного батча и выбор темпа обучения</summary>
+<p>Отдельный замер на A100 включает все операции AdamW и обратный проход на батче из 64 примеров MQAR. Повторяем один батч 100 раз, исключаем первые 10 шагов из медианы времени. Точность дана до последнего обновления.</p><article id="train"></article>
+<p>Для двух задач проверили три темпа обучения. В таблице приведены минимальные потери на валидации. Один запуск на вариант, 4 096 примеров, 10 эпох. Только после выбора темпа и эпохи измеряем точность на новых данных с seed 104. Бюджет отличается от основной серии.</p><article id="lr"></article></details>
+<h2 id="distance">Что меняется при увеличении расстояния</h2>
+<p>Используем сохранённые веса без дообучения. Для каждой длины сохраняем целевые ответы и меняем положение сигналов и отвлекающие токены. Даже первая точка графика отличается от стандартного теста. В MQAR все четыре запроса находятся в конце. В Overwrite правильная запись теперь в начале. В Selective Copying увеличиваем промежутки между символами.</p>
+<img src="transfer.png" alt="Точность на новых контекстах">
+<img src="budget.png" alt="Сопоставление памяти и точности">
+<section><label>Задача<select id="task"><option value="mqar">MQAR</option><option value="overwrite">Overwrite</option><option value="selective_copying">Selective Copying</option></select></label>
+<label>Условие<select id="distanceL"></select></label></section>
+<article id="mem"></article>
+<small>В расчёт входят два слоя и одна последовательность. Метод на границе Парето, если нет другого с хотя бы такой же точностью при меньшем состоянии или с более высокой точностью при таком же размере. Разброс между повторами в это правило не входит. Отношение точности к памяти полезно только при одинаковых задаче и длине. Оно может поощрять очень маленькое состояние даже при низкой точности.</small>
+<details id="copydetail"><summary>Какие позиции строки восстановлены точнее</summary>
+<p>Средняя доля правильных символов в каждой четвёрке позиций ответа, в процентах. После знака ± указано стандартное отклонение средних по трём инициализациям.</p>
+<article id="copypositions"></article></details>
+<h2>Что будет, если отключить часть механизма</h2>
+<p>Дополнительная проверка MQAR на тех же весах и входах. У NSA обнуляем вклад сжатых блоков, у SWA снимаем ограничение окна. Интервал для изменения точности рассчитан парным бутстрэпом по 1 280 примерам, 2 000 выборок. Три инициализации сохраняются вместе. Проверка носит исследовательский характер.</p>
+<article id="intervention"></article>
+<h2 id="check">Как читать результат</h2>
+<p>Для ранжирования используем только строки, где разброс медиан трёх серий относительно общей медианы не превышает 10%. При повторном замере всегда берём повтор. Интервал p10–p90 описывает отдельные вызовы и не является доверительным интервалом среднего.</p>
+<p>Пиковая память относится к аллокатору PyTorch. Кеш и пиковая память отвечают на разные вопросы. Модели имеют одинаковую ширину, но разные числа параметров. Задачи проверяют работу с синтетическими последовательностями. Перенос результатов на другие GPU и языковые модели требует новых замеров.</p>
+<article id="rms"></article>
+<article id="issues"></article>
+<footer><a href="#speed">Вернуться к сравнению</a> · Все данные и графики доступны без сети</footer></main>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const $=id=>document.getElementById(id), d=JSON.parse($('data').textContent),names=d.names
+const f=(v,k=2)=>v==null?'—':v.toLocaleString('ru-RU',{minimumFractionDigits:k,maximumFractionDigits:k})
+const pct=v=>f(v*100),pm=(v,s)=>pct(v)+' ± '+pct(s),mib=v=>v==null?'—':f(v/1048576,3)
+function table(id,cols,rows){
+ const t=document.createElement('table')
+ for(const [section,data,tag] of [['thead',[cols],'th'],['tbody',rows,'td']]){
+  const block=t.appendChild(document.createElement(section))
+  for(const r of data){const tr=block.insertRow();for(const v of r)tr.appendChild(document.createElement(tag)).textContent=v}
+ }
+ $(id).replaceChildren(t)
+}
+const select=(id,arr)=>$(id).replaceChildren(...arr.map(x=>new Option(x,x)))
+const stable=d.timing.filter(r=>r.stable)
+$('counts').textContent=stable.length+' из '+d.timing.length+' конфигураций прошли проверку стабильности. Повторных замеров — '+d.timing.filter(r=>r.retry).length+'.'
+const main=r=>r.dim===64&&r.window===512
+const lat=r=>[f(r.latency_p50_ms,3),f(r.latency_p10_ms,3)+'–'+f(r.latency_p90_ms,3)]
+function draw(){
+ const b=+$('batch').value,m=$('mode').value,l=+$('length').value
+ const a=d.timing.filter(r=>r.mode===m&&r.batch===b&&r.length===l&&main(r))
+ const ref=a.find(r=>r.arch==='full_mha'&&r.stable)
+ table('perf',['Метод','p50, мс','p10–p90, мс','токенов/с','К MHA','Пик, МиБ','Состояние, МиБ'],a.map(r=>[names[r.arch],...lat(r),f(r.throughput_tokens_s,0),!r.stable?r.status==='OK'?'разброс >10%':r.status:ref?f(ref.latency_p50_ms/r.latency_p50_ms)+'×'+(r.latency_p90_ms<ref.latency_p10_ms?' *':''):'—',mib(r.peak_allocated_bytes),r.state_logical_bytes?mib(r.state_logical_bytes)+' / '+mib(r.state_allocated_bytes):'—']))
+ $('speedplot').src=d.plots[$('metric').value+'-b'+b+'.png']
+ const seen=new Set(),cross=[]
+ for(const r of d.speedup.filter(r=>r.batch===b&&r.mode===m&&r.consecutive)){
+  const id=r.arch+r.baseline
+  if(!seen.has(id))cross.push([names[r.arch],names[r.baseline],r.length/2,r.length,f(r.speedup)+'×'])
+  seen.add(id)
+ }
+ table('cross',['Метод','База','Первая длина','Вторая длина','Ускорение на второй'],cross.length?cross:[['Нет двух последовательных побед','—','—','—','—']])
+ table('ablation',['Метод','Головы × размер','Окно','p50, мс','p10–p90, мс','Статус'],d.timing.filter(r=>r.batch===1&&r.length===4096&&r.mode===m&&['swa','linear','full_mha','gla'].includes(r.arch)).map(r=>[names[r.arch],r.heads+' × '+r.dim,r.arch==='swa'?r.window:'—',...lat(r),r.stable?'OK':r.status==='OK'?'разброс >10%':r.status]))
+}
+function lengths(){const old=+$('length').value||16384,a=[512,1024,2048,4096,8192,16384,32768].filter(l=>l*+$('batch').value<=131072);select('length',a);$('length').value=Math.min(old,a.at(-1));draw()}
+$('batch').onchange=lengths
+for(const key of ['metric','mode','length'])$(key).onchange=draw
+lengths()
+const models=['full_mha','swa','linear','gla','nsa']
+table('qualitytbl',['Метод','MQAR','Overwrite','Selective Copying','Полное совпадение, %'],models.map(a=>{let rows=d.groups.filter(r=>r.model===a);return [names[a],...rows.map(r=>pm(r.accuracy.mean,r.accuracy.sd)),pct(rows[2].exact_match.mean)]}).concat([['Повтор значения','25,00','17,03','12,92','—']]))
+table('train',['Метод','Шаг, мс','Последняя потеря','Точность, %'],d.train.map(r=>[names[r.arch],f(r.step),f(r.loss,6),pct(r.accuracy)]))
+table('profile',['Метод','Операция','мкс на шаг'],d.profile.map(r=>[names[r.arch],r.op,f(r.us)]))
+table('lr',['Метод','Задача','0,001','0,0003','0,0001','Выбор','Эпоха','Тест, %'],d.lr.map(r=>[names[r.arch],r.task,...['0.001','0.0003','0.0001'].map(k=>f(r['loss_'+k],3)),r.lr,r.epoch,pct(r.accuracy)]))
+table('chains',['Метод','Префикс','Префикс, мс','Один шаг, мс','Всего, мс','Отн. RMS'],d.chain.filter(r=>r.variant==='original').map(r=>[names[r.arch],r.length,f(r.prefill,3),f(r.step,3),f(r.total),f(r.rms,5)]))
+table('kv',['Батч','Длина','FLA, мс/шаг','Копия, мс/шаг','Triton, мс/шаг','FLA / Triton'],d.cache.filter(r=>r.variant==='triton').map(r=>[r.batch,r.length,...d.cache.filter(x=>x.batch===r.batch&&x.length===r.length).map(x=>f(x.step,3)),f(r.speedup)+'×']))
+table('compact',['Префикс','Исходный, КиБ','С копией, КиБ','После 128 шагов, КиБ'],d.chain.filter(r=>r.arch==='linear'&&r.variant==='original').map(r=>[r.length,f(r.before,0),f(d.chain.find(x=>x.variant==='compact'&&x.length===r.length).before,0),f(r.after,0)]))
+function memory(){
+ const key=$('distanceL').value
+ $('copydetail').hidden=$('task').value!=='selective_copying'
+ if(!$('copydetail').hidden){
+  const blocks=d.positions.filter(r=>key==='Исходный тест'?r.condition==='original':r.condition==='paired'&&r.length===+key)
+  table('copypositions',['Метод','1–4','5–8','9–12','13–16'],models.map(a=>[names[a],...blocks.filter(r=>r.arch===a).map(r=>pm(r.accuracy,r.sd))]))
+ }
+ const rr=d.transfer.filter(r=>r.task===$('task').value&&(key==='Исходный тест'?r.condition==='original':r.condition==='paired'&&r.length===+key))
+ table('mem',['Метод','Состояние, КиБ','Точность, %','Весь ответ, %','п. п. / МиБ','Граница Парето'],rr.sort((a,b)=>a.state_KiB-b.state_KiB).map(r=>[names[r.arch],f(r.state_KiB,1),pm(r.accuracy,r.sd),pct(r.exact),f(r.accuracy_pp_per_MiB),r.pareto?'Да':'—']))
+}
+function tasks(){select('distanceL',['Исходный тест',...d.transfer.filter(r=>r.task===$('task').value&&r.arch==='gla'&&r.condition==='paired').map(r=>r.length)]);$('distanceL').selectedIndex=$('distanceL').length-1;memory()}
+$('task').onchange=tasks;$('distanceL').onchange=memory;tasks()
+table('intervention',['Метод','Длина','Исходно, %','После, %','Δ, п. п.','95% интервал, п. п.'],d.intervention.map(r=>[names[r.arch],r.length,pct(r.accuracy),pct(r.ablated),pct(r.delta),pct(r.lo)+' … '+pct(r.hi)]))
+table('rms',['Максимальная отн. RMS','Выход','Градиенты','Каузальность','32 шага'],Object.keys(names).map(a=>[names[a],...['forward_rms','max_gradient_rms','causality_rms','max_decode_rms'].map(k=>{const values=d.timing.filter(r=>r.arch===a&&r.status==='OK'&&r[k]!=null).map(r=>r[k]);return values.length?f(Math.max(...values),5):'—'})]))
+if(stable.length!==d.timing.length)table('issues',['Вне рейтинга','Причина'],d.timing.filter(r=>!r.stable).map(r=>[r.id,r.error||'разброс >10%']))
+</script></html>

@@ -1,0 +1,116 @@
+[
+  {
+    "architecture": "nsa",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 4,
+    "condition": "original",
+    "length": 65,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.046875,
+    "exact": 0.046875,
+    "position": [
+      0.046875
+    ],
+    "parameters": 4823040,
+    "logical_bytes": 33280,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "nsa",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 65,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.0,
+    "exact": 0.0,
+    "position": [
+      0.0
+    ],
+    "parameters": 4823040,
+    "logical_bytes": 33280,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "nsa",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 129,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.0,
+    "exact": 0.0,
+    "position": [
+      0.0
+    ],
+    "parameters": 4823040,
+    "logical_bytes": 66048,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "nsa",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 257,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 4823040,
+    "logical_bytes": 131584,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "nsa",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 513,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 4823040,
+    "logical_bytes": 262656,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "nsa",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 1025,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 4823040,
+    "logical_bytes": 524800,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  }
+]

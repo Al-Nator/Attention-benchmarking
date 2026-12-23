@@ -22,6 +22,12 @@ def attention(q, k, v, window=None):
     return F.scaled_dot_product_attention(q, k, v, attn_mask=(delta >= 0) & (delta < window))
 
 
+def swa(q, k, v, *, intervene=False):
+    """Keep the grouped KV projections fixed when removing only the local mask."""
+    k, v = [t.repeat_interleave(4, dim=1) for t in (k, v)]
+    return attention(q, k, v, None if intervene else 512)
+
+
 def nsa(q, k, v, gates):
     # FLA 0.6.0 naive_nsa: only completed 64-token blocks enter compression.
     length = q.size(2)
@@ -89,10 +95,10 @@ def predict(weights, arch, tokens, mask, *, intervene=False):
                 if intervene:
                     gates[..., 0] = -torch.inf
                 o = nsa(q, k, v, gates)
+            elif arch == 'swa':
+                o = swa(q, k, v, intervene=intervene)
             else:
-                if arch == 'swa':
-                    k, v = [t.repeat_interleave(4, dim=1) for t in (k, v)]
-                o = attention(q, k, v, 512 if arch == 'swa' else None)
+                o = attention(q, k, v)
         elif arch == 'linear':
             o = recurrent(F.elu(q)+1, F.elu(k)+1, v)
             o = F.rms_norm(o, (64,), weights[prefix+'norm.weight'], eps=1e-5)

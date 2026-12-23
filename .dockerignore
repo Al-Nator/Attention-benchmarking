@@ -8,3 +8,4 @@ results
 *.pt
 .env*
 .DS_Store
+.venv-cpu

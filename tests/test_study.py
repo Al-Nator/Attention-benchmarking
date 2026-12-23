@@ -96,6 +96,19 @@ def test_append_does_not_change_prefix(backend):
     assert cache.get_seq_length() == 9
 
 
+def test_swa_intervention_restores_first_value_only_beyond_window():
+    from training.portable import swa
+    q = torch.zeros(1, 4, 513, 8)
+    k = torch.zeros(1, 1, 513, 8)
+    v = torch.zeros_like(k)
+    v[:, :, 0] = 1
+    local = swa(q, k, v)
+    full = swa(q, k, v, intervene=True)
+    torch.testing.assert_close(local[:, :, :512], full[:, :, :512])
+    assert not local[:, :, 512].any()
+    torch.testing.assert_close(full[:, :, 512], torch.full_like(full[:, :, 512], 1/513))
+
+
 def test_silence_only_compression_gate():
     from training.intervention import silence_compression
     logits = torch.randn(4, 17, 48)

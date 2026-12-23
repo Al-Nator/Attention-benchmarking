@@ -1,0 +1,6 @@
+arch,op,us
+full_mha,aten::cat,39.911812500045016
+swa,aten::mm,22.97587499998084
+linear,aten::mm,27.113687500000083
+gla,aten::mm,40.833687499999854
+nsa,ParallelNSAFunction,37.53587499998048

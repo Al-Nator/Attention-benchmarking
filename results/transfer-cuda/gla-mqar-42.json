@@ -1,0 +1,134 @@
+[
+  {
+    "architecture": "gla",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 3,
+    "condition": "original",
+    "length": 64,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.2431640625,
+    "exact": 0.0,
+    "position": [
+      0.28593748807907104,
+      0.26093751192092896,
+      0.20390625298023224,
+      0.22187499701976776
+    ],
+    "parameters": 11083904,
+    "logical_bytes": 524288,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "gla",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 3,
+    "condition": "paired",
+    "length": 64,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.19941405951976776,
+    "exact": 0.0,
+    "position": [
+      0.19140625,
+      0.18906250596046448,
+      0.203125,
+      0.21406249701976776
+    ],
+    "parameters": 11083904,
+    "logical_bytes": 524288,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "gla",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 3,
+    "condition": "paired",
+    "length": 128,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.19882813096046448,
+    "exact": 0.0,
+    "position": [
+      0.1875,
+      0.18437500298023224,
+      0.20703125,
+      0.21640625596046448
+    ],
+    "parameters": 11083904,
+    "logical_bytes": 524288,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "gla",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 3,
+    "condition": "paired",
+    "length": 192,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.17792968451976776,
+    "exact": 0.0,
+    "position": [
+      0.16718749701976776,
+      0.16093750298023224,
+      0.18046875298023224,
+      0.203125
+    ],
+    "parameters": 11083904,
+    "logical_bytes": 524288,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "gla",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 3,
+    "condition": "paired",
+    "length": 512,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.05839843675494194,
+    "exact": 0.0,
+    "position": [
+      0.04609375074505806,
+      0.06093750149011612,
+      0.06484375149011612,
+      0.06171875074505806
+    ],
+    "parameters": 11083904,
+    "logical_bytes": 524288,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "gla",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 3,
+    "condition": "paired",
+    "length": 1024,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.0234375,
+    "exact": 0.0,
+    "position": [
+      0.01953125,
+      0.03046875074505806,
+      0.02031249925494194,
+      0.0234375
+    ],
+    "parameters": 11083904,
+    "logical_bytes": 524288,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  }
+]

@@ -1,0 +1,134 @@
+[
+  {
+    "architecture": "linear",
+    "task": "mqar",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "original",
+    "length": 64,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.971484363079071,
+    "exact": 0.887499988079071,
+    "position": [
+      0.985156238079071,
+      0.971875011920929,
+      0.965624988079071,
+      0.9632812738418579
+    ],
+    "parameters": 8919168,
+    "logical_bytes": 528384,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "linear",
+    "task": "mqar",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 64,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.9544922113418579,
+    "exact": 0.8226562738418579,
+    "position": [
+      0.9546874761581421,
+      0.9546874761581421,
+      0.9554687738418579,
+      0.953125
+    ],
+    "parameters": 8919168,
+    "logical_bytes": 528384,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "linear",
+    "task": "mqar",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 128,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.955273449420929,
+    "exact": 0.8257812261581421,
+    "position": [
+      0.953125,
+      0.956250011920929,
+      0.95703125,
+      0.9546874761581421
+    ],
+    "parameters": 8919168,
+    "logical_bytes": 528384,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "linear",
+    "task": "mqar",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 192,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.955078125,
+    "exact": 0.8257812261581421,
+    "position": [
+      0.9546874761581421,
+      0.956250011920929,
+      0.956250011920929,
+      0.953125
+    ],
+    "parameters": 8919168,
+    "logical_bytes": 528384,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "linear",
+    "task": "mqar",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 512,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.955273449420929,
+    "exact": 0.8257812261581421,
+    "position": [
+      0.953906238079071,
+      0.956250011920929,
+      0.95703125,
+      0.953906238079071
+    ],
+    "parameters": 8919168,
+    "logical_bytes": 528384,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "linear",
+    "task": "mqar",
+    "seed": 43,
+    "epoch": 17,
+    "condition": "paired",
+    "length": 1024,
+    "examples": 1280,
+    "targets": 5120,
+    "accuracy": 0.955078125,
+    "exact": 0.824999988079071,
+    "position": [
+      0.953125,
+      0.956250011920929,
+      0.95703125,
+      0.953906238079071
+    ],
+    "parameters": 8919168,
+    "logical_bytes": 528384,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  }
+]

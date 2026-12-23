@@ -1,0 +1,12 @@
+{"settings": {"architecture": "swa", "task": "mqar", "config": {"vocab_size": 256, "seq_len": 64, "num_kv_pairs": 4}, "width": 1024, "depth": 2, "batch": 64, "epochs": 10, "train_examples": 4096, "eval_examples": 640, "lr": 0.0001, "weight_decay": 0.1, "seed": 42, "data_seed": 100, "validation_only": true, "commit": "3111c939063bac1a7edd760c988ce3b6fb077d52", "gpu": "NVIDIA A100-SXM4-80GB", "parameters": 5773312}}
+{"epoch": 1, "train_loss": 5.20688271522522, "validation": {"loss": 4.7479065418243405, "accuracy": 0.037109375, "exact_match": 0.0, "examples": 640, "targets": 2560}, "elapsed_s": 1.8547683339565992}
+{"epoch": 2, "train_loss": 4.362811658531427, "validation": {"loss": 4.005897116661072, "accuracy": 0.1703125, "exact_match": 0.0, "examples": 640, "targets": 2560}, "elapsed_s": 2.7409768206998706}
+{"epoch": 3, "train_loss": 3.137212686240673, "validation": {"loss": 3.0214442014694214, "accuracy": 0.242578125, "exact_match": 0.0015625, "examples": 640, "targets": 2560}, "elapsed_s": 3.5923702330328524}
+{"epoch": 4, "train_loss": 2.2415218017995358, "validation": {"loss": 2.631573033332825, "accuracy": 0.249609375, "exact_match": 0.0, "examples": 640, "targets": 2560}, "elapsed_s": 4.4445449388585985}
+{"epoch": 5, "train_loss": 1.7316265404224396, "validation": {"loss": 2.4821967601776125, "accuracy": 0.26171875, "exact_match": 0.003125, "examples": 640, "targets": 2560}, "elapsed_s": 5.30046719359234}
+{"epoch": 6, "train_loss": 1.4021921288222075, "validation": {"loss": 2.4067203044891357, "accuracy": 0.2703125, "exact_match": 0.003125, "examples": 640, "targets": 2560}, "elapsed_s": 6.192894835956395}
+{"epoch": 7, "train_loss": 1.1760051045566797, "validation": {"loss": 2.3652765274047853, "accuracy": 0.285546875, "exact_match": 0.0015625, "examples": 640, "targets": 2560}, "elapsed_s": 7.086032626684755}
+{"epoch": 8, "train_loss": 1.0312586734071374, "validation": {"loss": 2.3517074584960938, "accuracy": 0.28828125, "exact_match": 0.003125, "examples": 640, "targets": 2560}, "elapsed_s": 7.95656596776098}
+{"epoch": 9, "train_loss": 0.9483044678345323, "validation": {"loss": 2.341910219192505, "accuracy": 0.28671875, "exact_match": 0.003125, "examples": 640, "targets": 2560}, "elapsed_s": 8.809470960870385}
+{"epoch": 10, "train_loss": 0.9104254068806767, "validation": {"loss": 2.341692352294922, "accuracy": 0.288671875, "exact_match": 0.003125, "examples": 640, "targets": 2560}, "elapsed_s": 9.657801824621856}
+{"best_epoch": 10, "best_loss": 2.341692352294922}

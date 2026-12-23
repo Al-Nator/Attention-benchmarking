@@ -10,3 +10,8 @@ results/recall*/
 results/recall-6c7f63c/*.log
 results/recall-6c7f63c/READY
 results/reproduction/
+.venv-cpu/
+results/rebuilt/
+results/docker/
+results/*.zip
+results/*.tar.gz

@@ -1,0 +1,1 @@
+{"architecture": "gla", "task": "mqar", "lr": "0.001", "epoch": 3, "test_seed": 104, "test": {"loss": 3.1740060329437254, "accuracy": 0.1912109375, "exact_match": 0.0, "examples": 1280, "targets": 5120}}
