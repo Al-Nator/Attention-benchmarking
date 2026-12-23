@@ -1,0 +1,116 @@
+[
+  {
+    "architecture": "linear",
+    "task": "overwrite",
+    "seed": 44,
+    "epoch": 4,
+    "condition": "original",
+    "length": 65,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.046875,
+    "exact": 0.046875,
+    "position": [
+      0.046875
+    ],
+    "parameters": 8657024,
+    "logical_bytes": 528384,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "linear",
+    "task": "overwrite",
+    "seed": 44,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 65,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 8657024,
+    "logical_bytes": 528384,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "linear",
+    "task": "overwrite",
+    "seed": 44,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 129,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 8657024,
+    "logical_bytes": 528384,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "linear",
+    "task": "overwrite",
+    "seed": 44,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 257,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 8657024,
+    "logical_bytes": 528384,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "linear",
+    "task": "overwrite",
+    "seed": 44,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 513,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 8657024,
+    "logical_bytes": 528384,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "linear",
+    "task": "overwrite",
+    "seed": 44,
+    "epoch": 4,
+    "condition": "paired",
+    "length": 1025,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 8657024,
+    "logical_bytes": 528384,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  }
+]

@@ -1,0 +1,134 @@
+[
+  {
+    "architecture": "full_mha",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 20,
+    "condition": "original",
+    "length": 64,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 1.0,
+    "exact": 1.0,
+    "position": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "parameters": 8919040,
+    "logical_bytes": 524288,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "full_mha",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 64,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 1.0,
+    "exact": 1.0,
+    "position": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "parameters": 8919040,
+    "logical_bytes": 524288,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "full_mha",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 128,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.98046875,
+    "exact": 0.921875,
+    "position": [
+      1.0,
+      0.984375,
+      0.96875,
+      0.96875
+    ],
+    "parameters": 8919040,
+    "logical_bytes": 1048576,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "full_mha",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 192,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.95703125,
+    "exact": 0.84375,
+    "position": [
+      0.96875,
+      0.96875,
+      0.9375,
+      0.953125
+    ],
+    "parameters": 8919040,
+    "logical_bytes": 1572864,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "full_mha",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 512,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.62890625,
+    "exact": 0.140625,
+    "position": [
+      0.640625,
+      0.640625,
+      0.640625,
+      0.59375
+    ],
+    "parameters": 8919040,
+    "logical_bytes": 4194304,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "full_mha",
+    "task": "mqar",
+    "seed": 42,
+    "epoch": 20,
+    "condition": "paired",
+    "length": 1024,
+    "examples": 64,
+    "targets": 256,
+    "accuracy": 0.44140625,
+    "exact": 0.015625,
+    "position": [
+      0.46875,
+      0.40625,
+      0.421875,
+      0.46875
+    ],
+    "parameters": 8919040,
+    "logical_bytes": 8388608,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  }
+]

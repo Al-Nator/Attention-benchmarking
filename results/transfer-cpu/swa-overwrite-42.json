@@ -1,0 +1,116 @@
+[
+  {
+    "architecture": "swa",
+    "task": "overwrite",
+    "seed": 42,
+    "epoch": 15,
+    "condition": "original",
+    "length": 65,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.125,
+    "exact": 0.125,
+    "position": [
+      0.125
+    ],
+    "parameters": 5511168,
+    "logical_bytes": 133120,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "swa",
+    "task": "overwrite",
+    "seed": 42,
+    "epoch": 15,
+    "condition": "paired",
+    "length": 65,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.046875,
+    "exact": 0.046875,
+    "position": [
+      0.046875
+    ],
+    "parameters": 5511168,
+    "logical_bytes": 133120,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "swa",
+    "task": "overwrite",
+    "seed": 42,
+    "epoch": 15,
+    "condition": "paired",
+    "length": 129,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.0,
+    "exact": 0.0,
+    "position": [
+      0.0
+    ],
+    "parameters": 5511168,
+    "logical_bytes": 264192,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "swa",
+    "task": "overwrite",
+    "seed": 42,
+    "epoch": 15,
+    "condition": "paired",
+    "length": 257,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.015625,
+    "exact": 0.015625,
+    "position": [
+      0.015625
+    ],
+    "parameters": 5511168,
+    "logical_bytes": 526336,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "swa",
+    "task": "overwrite",
+    "seed": 42,
+    "epoch": 15,
+    "condition": "paired",
+    "length": 513,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.0,
+    "exact": 0.0,
+    "position": [
+      0.0
+    ],
+    "parameters": 5511168,
+    "logical_bytes": 1048576,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  },
+  {
+    "architecture": "swa",
+    "task": "overwrite",
+    "seed": 42,
+    "epoch": 15,
+    "condition": "paired",
+    "length": 1025,
+    "examples": 64,
+    "targets": 64,
+    "accuracy": 0.0,
+    "exact": 0.0,
+    "position": [
+      0.0
+    ],
+    "parameters": 5511168,
+    "logical_bytes": 1048576,
+    "backend": "cpu",
+    "torch": "2.7.0"
+  }
+]
