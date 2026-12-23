@@ -79,17 +79,37 @@ python -m training.overwrite_distance --weights results/reproduction/recall/main
 python -m benchmarks.study_report --root results/reproduction --weights results/reproduction/recall/main
 ```
 
+### Дополнительная серия на RTX 4090
+
+Для независимого повтора нужен Linux x86_64 с CUDA Toolkit и Python 3.12. Начинайте в чистой копии репозитория. Список 15 исходно нестабильных случаев определён по [первой таблице RTX](results/study/gpu_4090.csv). Скрипт добавляет контрольные случаи и исключает дубликаты. В результате получается 47 замеров, 27 полных обучений GQA, MQA и Mamba-1 и проверка переноса на более длинные последовательности.
+
+```bash
+uv sync --frozen --python 3.12
+uv pip install -r requirements-extension.txt
+uv pip install --no-deps --require-hashes -r requirements-mamba.txt
+uv pip check
+bash run_extension.sh results/reproduction/confirmation
+(cd results/reproduction/confirmation && sha256sum -c SHA256SUMS && cd recall/main && sha256sum -c SHA256SUMS)
+```
+
+Для проверки опубликованных данных достаточно CPU и команды сборки отчёта выше. Если доступны также 27 исходных файлов весов в `results/confirmation-4090/recall/main`, команда `python -m benchmarks.confirmation_report` дополнительно проверит их хеши и содержимое. Новый запуск сохраняйте отдельно от опубликованного, поскольку у него будет своя ревизия и свои контрольные суммы.
+
 ### Docker
 
 ```bash
-docker build --build-arg REVISION="$(git rev-parse HEAD)" -t attention-itmo .
-docker run --rm --gpus all attention-itmo .venv/bin/python -m pytest -q tests/test_study.py
+docker build --platform linux/amd64 --build-arg REVISION="$(git rev-parse HEAD)" -t attention-itmo .
+docker run --rm --platform linux/amd64 -e OMP_NUM_THREADS=1 attention-itmo
+```
+
+Полный эксперимент на GPU запускается отдельно на Linux x86_64 с NVIDIA Container Toolkit.
+
+```bash
 mkdir -p results/docker
 docker run --rm --gpus all -v "$PWD/results/docker:/output" attention-itmo \
   bash run_study.sh /output/reproduction
 ```
 
-Образ не включает результаты и веса. Данные в примере сохраняются на хосте в `results/docker/reproduction`. Для построения отчёта передайте эту папку в `--root`, а её подкаталог `recall/main` в `--weights`. Установка FA4 и FlashInfer для дополнительных режимов других сравнений не требуется для этого эксперимента.
+Из опубликованных результатов в контекст сборки входит только `gpu_4090.csv` для выбора повторов. Веса исключены. Данные в примере сохраняются на хосте в `results/docker/reproduction`. Для построения отчёта передайте эту папку в `--root`, а её подкаталог `recall/main` в `--weights`. Для режимов FlashInfer с компиляцией CUDA используйте окружение с полным CUDA Toolkit, как в инструкции для RTX 4090.
 
 ## Состав проекта
 

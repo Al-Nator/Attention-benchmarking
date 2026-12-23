@@ -17,3 +17,5 @@ results/*.zip
 results/*.tar.gz
 results/extra-4090/**/*.log
 results/extra-4090/*.log
+results/confirmation-4090/**/*.log
+results/confirmation-4090/recall/smoke/

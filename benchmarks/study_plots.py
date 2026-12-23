@@ -30,14 +30,18 @@ def finish(fig, path, title, caption):
     plt.close(fig)
 
 
-def recall_comparison(data, out):
-    """Compare the two training cohorts under the common short-context protocol."""
+def recall_comparison(data, out, *, expanded=False):
+    """Compare training cohorts under the common short-context protocol."""
     labels = dict(MODELS, gdn="GDN", kda="KDA", mla="MLA")
     values = {(r['model'], r['task']): (r['accuracy']['mean'], r['accuracy']['sd'])
               for r in data['groups']}
     values.update({(r['architecture'], r['task']): (r['accuracy'], r['sd'])
                    for r in data['quality_4090']})
-    fig, axes = plt.subplots(1, 3, figsize=(12, 5.2))
+    if expanded:
+        labels.update(full_gqa="GQA", full_mqa="MQA", mamba="Mamba")
+        values.update({(r['architecture'], r['task']): (r['accuracy'], r['sd'])
+                       for r in data['quality_extension']})
+    fig, axes = plt.subplots(1, 3, figsize=(12, 6.4 if expanded else 5.2))
     for ax, (task, title) in zip(axes, TASKS.items()):
         ax.set_title(title, loc='left')
         ax.grid(axis='y', visible=False)
@@ -54,16 +58,21 @@ def recall_comparison(data, out):
             ax.text(127, i, f'{acc:.2f}'.replace('.', ','), va='center', ha='right', fontsize=9)
     fig.subplots_adjust(left=.07, right=.985, bottom=.16, top=.78, wspace=.28)
     fig.suptitle('Точность по целевым токенам, %', x=.025, y=.96, ha='left', fontsize=17, weight='bold')
-    fig.text(.025, .04, 'Синим показаны пять исходных моделей, зелёным — три дополнительные. '
+    fig.text(.025, .04, ('Синим показаны пять исходных моделей, зелёным — шесть дополнительных. ' if expanded else
+                         'Синим показаны пять исходных моделей, зелёным — три дополнительные. ') +
              'Отрезки показывают ±1 стандартное отклонение по трём запускам.', fontsize=9.5)
-    fig.savefig(out/'recall_8.png', dpi=145)
+    fig.savefig(out/('recall_11.png' if expanded else 'recall_8.png'), dpi=145)
     plt.close(fig)
 
 
-def extra_transfer(rows, out):
+def extra_transfer(rows, out, *, extension=False):
     models = [('gdn', 'Gated DeltaNet', '#17344b', 'o'),
               ('kda', 'Kimi Delta Attention', '#008376', 's'),
               ('mla', 'MLA', '#bc4808', '^')]
+    if extension:
+        models = [('full_gqa', 'GQA', '#7056ac', 'o'),
+                  ('full_mqa', 'MQA', '#b73765', 's'),
+                  ('mamba', 'Mamba-1', '#4878b2', '^')]
     fig, axes = plt.subplots(1, 3, figsize=(12, 4.9))
     for ax, (task, title) in zip(axes, TASKS.items()):
         ax.set_title(title, loc='left')
@@ -80,7 +89,8 @@ def extra_transfer(rows, out):
         ax.set_xscale('log', base=2)
         ax.set_xticks(lengths, [str(l) for l in lengths])
         ax.set_xlabel('Длина, токены')
-    finish(fig, out/'transfer_4090.png', 'Как меняется точность при росте контекста, %',
+    filename = 'transfer_extension.png' if extension else 'transfer_4090.png'
+    finish(fig, out/filename, 'Как меняется точность при росте контекста, %',
            'Парный тест на RTX 4090, по 1 280 примеров. Линия — среднее по трём инициализациям, заливка — ±1 стандартное отклонение.')
 
 

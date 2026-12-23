@@ -14,6 +14,7 @@ fi
 echo "$STUDY_COMMIT" > "$out/revision"
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv > "$out/gpu.txt"
 uv pip freeze > "$out/packages.txt"
+python -c 'from mamba_ssm.modules.mamba_simple import Mamba; import causal_conv1d'
 python -m pytest -q -x tests/test_layers.py -k 'mamba or full_gqa or full_mqa' | tee "$out/checks.txt"
 python -u -m training.recall_suite --architectures full_gqa full_mqa mamba --smoke --output "$out/recall"
 OMP_NUM_THREADS=1 python -u -m benchmarks.confirmation --out "$out/layers"

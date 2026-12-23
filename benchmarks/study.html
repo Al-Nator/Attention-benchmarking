@@ -86,6 +86,12 @@ figure{margin:1.4em 0}img{width:100%;height:auto}table{border-collapse:collapse;
 <label>Длина<select id="rtxLen"><option>512</option><option>4096</option><option selected>16384</option></select></label></section>
 <article id="rtxTable"></article>
 <small id="rtxInfo"></small>
+<div id="confirmation" hidden>
+<h3>Повторные замеры на другой RTX 4090</h3>
+<p id="confirmationInfo"></p>
+<p>Режим и длину можно менять над первой таблицей. В каждую группу добавлены MHA, GQA, MQA и Mamba‑1. Звёздочка отмечает 15 исходно нестабильных случаев. Разброс — размах медиан трёх серий, делённый на общую медиану. Для сравнения времени используйте только стабильные строки одной серии.</p>
+<article id="confirmationTable"></article>
+</div>
 <p>Кеш показывает размер полезных тензоров и объём занятой ими памяти. В пик PyTorch входят также параметры и временные буферы. Буфер FlashInfer учитывается отдельно от кеша. Прочерк означает, что показатель не применим или не измерялся.</p>
 <div id="rtxTrain" hidden>
 <h2>Что выучили три дополнительные модели</h2>
@@ -96,6 +102,7 @@ figure{margin:1.4em 0}img{width:100%;height:auto}table{border-collapse:collapse;
 <div id="rtxTransfer" hidden>
 <h2>Как три модели переносят рост контекста</h2>
 <!-- paired RTX -->
+<!-- transfer extension -->
 <p>На 257 токенах в парном тесте Overwrite у Kimi Delta Attention 96,85% верных ответов, у Gated DeltaNet 44,06%. На 1 025 токенах у обеих меньше 3%. При этом в MQAR на 1 024 токенах обе сохраняют больше 98% точности.</p>
 <p>В каждой строке проверяем одни и те же веса на 1 280 примерах для каждой длины. В парном тесте ответы фиксированы. В MQAR вопросы перенесены в конец, в Overwrite ключ обновляется в начале, а в Selective Copying полезные символы раздвинуты. Первая числовая колонка даёт контроль на исходном распределении. Сравнивайте длины внутри парного теста.</p>
 <section><label>Задача<select id="rtxTask"><option value="overwrite">Overwrite</option><option value="mqar">MQAR</option><option value="selective_copying">Selective Copying</option></select></label></section>
@@ -133,8 +140,19 @@ function table(id,cols,rows){
 const select=(id,arr)=>$(id).replaceChildren(...arr.map(x=>new Option(x,x)))
 if(d.gpu_4090){
  $('rtx').hidden=false
- const gpuNames={...names,gdn:'Gated DeltaNet',kda:'Kimi Delta Attention',mla:'MLA'}
+ const gpuNames={...names,gdn:'Gated DeltaNet',kda:'Kimi Delta Attention',mla:'MLA',mamba:'Mamba‑1'}
+ const newModels=['gdn','kda','mla',...(d.quality_extension?['full_gqa','full_mqa','mamba']:[])]
+ if(d.confirmation){
+  $('confirmation').hidden=false
+  const repeats=d.confirmation.filter(r=>r.original_unstable)
+  $('confirmationInfo').textContent='Из '+repeats.length+' нестабильных случаев порог 10% прошли '+repeats.filter(r=>r.stable).length+'. Всего стабильны '+d.confirmation.filter(r=>r.stable).length+' из '+d.confirmation.length+' замеров новой серии.'
+ }
  function showRtx(){
+  if(d.confirmation){
+   const next=d.confirmation.filter(r=>r.mode===$('rtxMode').value&&r.length===+$('rtxLen').value)
+   table('confirmationTable',['Слой','Медиана, мс','p10–p90, мс','Пик, МиБ','Состояние, МиБ','Разброс раньше, %','Разброс сейчас, %'],
+    next.map(r=>[gpuNames[r.architecture]+(r.original_unstable?' *':''),r.stable?f(r.latency_p50_ms,3):'Нестабильно',f(r.latency_p10_ms,3)+'–'+f(r.latency_p90_ms,3),mib(r.peak_allocated_bytes),mib(r.state_logical_bytes),r.prior_spread==null?'—':pct(r.prior_spread),pct(r.spread)]))
+  }
   const rows=d.gpu_4090.filter(r=>r.mode===$('rtxMode').value&&r.length===+$('rtxLen').value)
   table('rtxTable',['Слой','Медиана, мс','p10–p90, мс','Пик, МиБ','Кеш, МиБ','Выделено под кеш, МиБ','Буфер, МиБ','Разброс, %'],
    rows.map(r=>[gpuNames[r.architecture],r.stable?f(r.latency_p50_ms,3):'Нестабильно',f(r.latency_p10_ms,3)+'–'+f(r.latency_p90_ms,3),mib(r.peak_allocated_bytes),mib(r.state_logical_bytes),mib(r.state_allocated_bytes),mib(r.workspace_bytes),pct(r.spread)]))
@@ -143,17 +161,18 @@ if(d.gpu_4090){
  $('rtxInfo').textContent='Стабильных точек '+d.gpu_4090.filter(r=>r.stable).length+' из '+d.gpu_4090.length+'. Повторных замеров — '+d.gpu_4090.filter(r=>r.retry).length+'. При разбросе выше 10% медиану исключаем из сравнения.'
  if(d.quality_4090){
   $('rtxTrain').hidden=false
-  table('rtxQuality',['Модель','MQAR, %','Overwrite, %','Selective Copying, %','Весь ответ, %'],['gdn','kda','mla'].map(a=>{
-   const scores=['mqar','overwrite','selective_copying'].map(t=>d.quality_4090.find(r=>r.architecture===a&&r.task===t))
+  const quality=d.quality_4090.concat(d.quality_extension||[])
+  table('rtxQuality',['Модель','MQAR, %','Overwrite, %','Selective Copying, %','Весь ответ, %'],newModels.map(a=>{
+   const scores=['mqar','overwrite','selective_copying'].map(t=>quality.find(r=>r.architecture===a&&r.task===t))
    return [gpuNames[a],...scores.map(r=>pm(r.accuracy,r.sd)),pct(scores[2].exact)]
   }))
   if(d.transfer_4090){
    $('rtxTransfer').hidden=false
    function showLong(){
-    const rows=d.transfer_4090.filter(r=>r.task===$('rtxTask').value)
+    const rows=d.transfer_4090.concat(d.transfer_extension||[]).filter(r=>r.task===$('rtxTask').value)
     const cols=rows.filter(r=>r.arch==='gdn')
     table('rtxLong',['Модель',...cols.map(r=>(r.condition==='original'?'Исходный, ':'')+r.length)],
-     ['gdn','kda','mla'].map(a=>[gpuNames[a],...cols.map(c=>{
+     newModels.map(a=>[gpuNames[a],...cols.map(c=>{
       const r=rows.find(x=>x.arch===a&&x.condition===c.condition&&x.length===c.length)
       return pm(r.accuracy,r.sd)
      })]))

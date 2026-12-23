@@ -27,6 +27,18 @@ def render(data, out):
     if 'transfer_4090' in data:
         extra_transfer(data['transfer_4090'], out)
         template = template.replace('<!-- paired RTX -->', '<img src="transfer_4090.png" alt="Результаты парного теста на растущих длинах">')
+    if 'quality_extension' in data:
+        recall_comparison(data, out, expanded=True)
+        extra_transfer(data['transfer_extension'], out, extension=True)
+        template = template.replace('<!-- transfer extension -->',
+                                    '<img src="transfer_extension.png" alt="GQA, MQA и Mamba на растущих длинах">')
+        template = (template.replace('recall_8.png', 'recall_11.png')
+                    .replace('восьми моделей', 'одиннадцати моделей')
+                    .replace('ещё три модели на тех же', 'ещё шесть моделей на тех же')
+                    .replace('Что выучили три дополнительные модели', 'Что выучили шесть дополнительных моделей')
+                    .replace('Ещё 27 обучений', 'Ещё 54 обучения')
+                    .replace('Как три модели переносят рост контекста', 'Как шесть моделей переносят рост контекста')
+                    .replace('Gated DeltaNet, Kimi Delta Attention и MLA на RTX 4090', 'Повторные замеры и новые модели на RTX 4090'))
     if 'decode_cpu' in data:
         template = template.replace('<a href="#check">', '<a href="#cpu">MLA, GDN и KDA</a><a href="#check">')
     if 'overwrite_distance' in data:

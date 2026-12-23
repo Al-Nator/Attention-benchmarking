@@ -71,3 +71,11 @@
 - **Статьи:** [Kimi Linear: An Expressive, Efficient Attention Architecture](https://arxiv.org/abs/2510.26692).
 - **Наивная реализация (для проверки корректности и сравнения ядер):** [FLA `kda/naive.py`](https://github.com/fla-org/flash-linear-attention/blob/main/fla/ops/kda/naive.py) — PyTorch reference для chunkwise и recurrent режимов.
 - **Оптимизированная реализация:** [FLA `kda`](https://github.com/fla-org/flash-linear-attention/tree/main/fla/ops/kda) — `chunk_kda` для forward/backward и `fused_recurrent_kda` для decode; [слой `KimiDeltaAttention`](https://github.com/fla-org/flash-linear-attention/blob/main/fla/layers/kda.py), [MoonshotAI/Kimi-Linear](https://github.com/MoonshotAI/Kimi-Linear).
+
+## 9. Mamba-1
+
+В качестве альтернативы вниманию проверяем селективную модель пространства состояний. Реализация взята из [state-spaces/mamba](https://github.com/state-spaces/mamba/tree/v2.3.2.post1), описание метода приведено в [статье Gu и Dao](https://arxiv.org/abs/2312.00752). В проекте добавлен [адаптер](../src/models/mamba.py) для обучения, обработки префикса и вызова `step` с сохранённым состоянием.
+
+При ширине 1 024 и `expand=2` внутреннее представление имеет 2 048 каналов. В режиме BF16 каждый слой хранит на одну последовательность 2 048 × (4 + 16) × 2 байта, или 80 КиБ. Первые четыре значения на канал нужны для свёртки, остальные шестнадцать для рекуррентного состояния. Эти буферы сохраняют размер при росте префикса. Пик памяти при обучении включает также активации и зависит от длины входа.
+
+Для проверки используем те же тесты, что и у слоёв внимания. Сверяем размер выхода, конечность значений и градиентов, каузальность и совпадение пошагового декодирования с полным проходом. Инструкции по установке расширения приведены в [README](../README.md#дополнительная-серия-на-rtx-4090).

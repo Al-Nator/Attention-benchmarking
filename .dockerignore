@@ -2,7 +2,10 @@
 .venv
 **/__pycache__
 .pytest_cache
-results
+results/**
+!results/study/
+results/study/**
+!results/study/gpu_4090.csv
 *.tar.gz
 *.zip
 *.pt

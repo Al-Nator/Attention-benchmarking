@@ -341,6 +341,10 @@ def load(root, weights):
                 require({line.split()[1] for line in manifest.read_text().splitlines()} == files
                         and verify_manifest(folder, manifest) == len(files), 'RTX transfer manifest')
                 extra['transfer_4090'] = transfer(extension, new_runs)
+    confirmation_root = root/'confirmation-4090'
+    if (confirmation_root/'SHA256SUMS').is_file():
+        from benchmarks.confirmation_report import confirmation
+        extra.update(confirmation(confirmation_root, extra['gpu_4090']))
     if (root/'decode-cpu').is_dir():
         extra['decode_cpu'] = load_cpu(root/'decode-cpu')
     if (root/'gqa-control').is_dir():

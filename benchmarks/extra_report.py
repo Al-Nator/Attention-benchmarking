@@ -78,9 +78,9 @@ def timings(folder):
     return rows
 
 
-def trained(folder, *, weights=False, partial=False):
+def trained(folder, *, weights=False, partial=False, cohort=ARCHS[:3], revision=REVISION):
     runs = []
-    for arch in ARCHS[:3]:
+    for arch in cohort:
         for task in TASKS:
             for seed in SEEDS:
                 path = folder / f"{arch}-{task}-{seed}.jsonl"
@@ -88,7 +88,7 @@ def trained(folder, *, weights=False, partial=False):
                     continue
                 with path.open() as log:
                     settings = json.loads(next(log))["settings"]
-                if (settings["gpu"], settings["commit"]) != (DEVICE, REVISION) or settings["validation_only"]:
+                if (settings["gpu"], settings["commit"]) != (DEVICE, revision) or settings["validation_only"]:
                     raise ValueError(f"Unexpected training settings in {path}")
                 run = verify_file(path, arch, task, seed, weights, original=False)
                 run.pop('curve')
@@ -96,10 +96,10 @@ def trained(folder, *, weights=False, partial=False):
     return runs
 
 
-def summary(runs):
+def summary(runs, cohort=ARCHS[:3]):
     rows = []
     for task in TASKS:
-        for arch in ARCHS[:3]:
+        for arch in cohort:
             group = [r for r in runs if r['model']==arch and r['task']==task]
             if group:
                 scores = [r["accuracy"] for r in group]
@@ -110,8 +110,8 @@ def summary(runs):
     return rows
 
 
-def verify_hashes(folder, weights=True):
-    names = {f"{a}-{t}-{s}.{ext}" for a in ARCHS[:3] for t in TASKS for s in SEEDS
+def verify_hashes(folder, weights=True, cohort=ARCHS[:3]):
+    names = {f"{a}-{t}-{s}.{ext}" for a in cohort for t in TASKS for s in SEEDS
              for ext in ("jsonl", "pt")}
     for line in (folder/'SHA256SUMS').read_text().splitlines():
         digest, name = line.split()

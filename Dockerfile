@@ -8,6 +8,8 @@ WORKDIR /app
 ENV UV_NO_CACHE=1 UV_HTTP_TIMEOUT=300 UV_CONCURRENT_DOWNLOADS=4
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --python /usr/local/bin/python
+COPY requirements-extension.txt ./
+RUN uv pip install -r requirements-extension.txt
 COPY requirements-mamba.txt ./
 RUN uv pip install --no-deps --require-hashes -r requirements-mamba.txt && uv pip check
 

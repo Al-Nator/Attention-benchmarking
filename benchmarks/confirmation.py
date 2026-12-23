@@ -10,13 +10,18 @@ from benchmarks.extra_gpu import jobs, measure
 COHORT = ("full_gqa", "full_mqa", "mamba")
 
 
-def plan():
-    with Path("results/study/gpu_4090.csv").open() as f:
-        previous = {(r["architecture"], r["mode"], int(r["B"]), int(r["length"])):r
-                    for r in csv.DictReader(f)}
-    if set(previous) != set(jobs()):
+def plan(original=None):
+    """Use the archived selection for a new run, or audited raw inputs for a report."""
+    if original is None:
+        with Path("results/study/gpu_4090.csv").open() as f:
+            original = list(csv.DictReader(f))
+    previous = {(r["architecture"], r["mode"], int(r["B"]), int(r["length"])): str(r["stable"])
+                for r in original}
+    if len(previous) != len(original) or set(previous) != set(jobs()):
         raise ValueError("Original RTX results do not match the grid")
-    unstable = {job for job, r in previous.items() if r["stable"] == "False"}
+    if not set(previous.values()) <= {"True", "False"}:
+        raise ValueError("Unexpected stability label")
+    unstable = {job for job, stable in previous.items() if stable == "False"}
     if len(unstable) != 15:
         raise ValueError("Expected 15 unstable results")
     cases = {(name, mode, b, length) for a, mode, b, length in jobs()
