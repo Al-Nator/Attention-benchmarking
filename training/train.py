@@ -3,6 +3,7 @@
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 from time import perf_counter
 
@@ -83,7 +84,8 @@ def train(args):
         loaders.append(DataLoader(TensorDataset(*data), batch_size=args.batch, shuffle=split == 0,
                                   generator=torch.Generator().manual_seed(args.data_seed)))
     train_data, validation, test = loaders
-    settings = vars(args) | {"config": config, "commit": git_commit(),
+    settings = vars(args) | {"config": config, "commit": git_commit() or os.getenv("STUDY_COMMIT"),
+                             "gpu": torch.cuda.get_device_name(),
                              "parameters": sum(p.numel() for p in model.parameters())}
     print(json.dumps({"settings": settings}), flush=True)
     best_loss = math.inf
@@ -99,6 +101,12 @@ def train(args):
             best_weights = {key: value.cpu().clone() for key, value in model.state_dict().items()}
         print(json.dumps(dict(epoch=epoch, train_loss=train_loss, validation=metrics,
                               elapsed_s=perf_counter() - started)), flush=True)
+    if target := os.getenv("RECALL_SAVE_WEIGHTS"):
+        torch.save({"settings": settings, "epoch": best_epoch, "model": best_weights}, target + ".tmp")
+        os.replace(target + ".tmp", target)
+    if args.validation_only:
+        print(json.dumps(dict(best_epoch=best_epoch, best_loss=best_loss)), flush=True)
+        return
     model.load_state_dict(best_weights)
     print(json.dumps(dict(best_epoch=best_epoch, test=evaluate(model, test, args.task))), flush=True)
 
@@ -118,6 +126,7 @@ def main():
     parser.add_argument("--weight-decay", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--data-seed", type=int, default=100)
+    parser.add_argument("--validation-only", action="store_true")
     args = parser.parse_args()
     if not 0 <= args.data_seed <= 2**32 - 3:
         parser.error("--data-seed must fit three consecutive uint32 seeds")
