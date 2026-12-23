@@ -1,5 +1,6 @@
 """Run independent training jobs from the repository root, resuming completed jobs."""
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -15,9 +16,18 @@ TASKS = ["mqar", "overwrite", "selective_copying"]
 def complete(path):
     if not path.exists():
         return False
-    rows = [json.loads(line) for line in path.read_text().splitlines()]
-    result = rows[-1]["test"]
-    return math.isfinite(result["loss"]) and 0 <= result["accuracy"] <= 1 and result["targets"] > 0
+    try:
+        result = json.loads(path.read_text().splitlines()[-1])["test"]
+        return (math.isfinite(result["loss"]) and 0 <= result["accuracy"] <= 1
+                and result["targets"] > 0)
+    except (ValueError, KeyError, TypeError, IndexError):
+        return False
+
+
+def manifest(base):
+    paths = sorted(p for p in base.iterdir() if p.suffix in (".pt", ".jsonl"))
+    text = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in paths)
+    (base / "SHA256SUMS").write_text(text)
 
 
 def main():
@@ -67,6 +77,10 @@ def main():
             break
     if failures:
         raise SystemExit(f"Failed jobs: {failures}")
+
+
+    if not args.dry_run:
+        manifest(base)
 
 
 if __name__ == "__main__":

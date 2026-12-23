@@ -62,7 +62,11 @@ def recurrent(q, k, v, gate=None):
     return out
 
 
-def predict(weights, arch, tokens, mask):
+def predict(weights, arch, tokens, mask, *, intervene=False):
+    """For the MQAR diagnostic only, remove SWA masking or silence NSA compression."""
+    if intervene and arch not in {"swa", "nsa"}:
+        raise ValueError(arch)
+
     def norm(x, base):
         return F.layer_norm(x, (1024,), weights[base+'.weight'], weights[base+'.bias'])
 
@@ -81,7 +85,10 @@ def predict(weights, arch, tokens, mask):
         if arch in ('full_mha', 'swa', 'nsa'):
             q, k = rope(q), rope(k)
             if arch == 'nsa':
-                o = nsa(q, k, v, heads(proj('g_proj'), 3))
+                gates = heads(proj('g_proj'), 3)
+                if intervene:
+                    gates[..., 0] = -torch.inf
+                o = nsa(q, k, v, gates)
             else:
                 if arch == 'swa':
                     k, v = [t.repeat_interleave(4, dim=1) for t in (k, v)]

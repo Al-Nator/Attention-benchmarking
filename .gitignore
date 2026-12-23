@@ -2,3 +2,11 @@
 .venv/
 __pycache__/
 .pytest_cache/
+*.pt
+*.partial
+*.tmp
+results/recall*/
+!results/recall-6c7f63c/
+results/recall-6c7f63c/*.log
+results/recall-6c7f63c/READY
+results/reproduction/

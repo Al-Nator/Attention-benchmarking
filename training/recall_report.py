@@ -18,7 +18,7 @@ CONFIG = {"mqar": dict(vocab_size=256, seq_len=64, num_kv_pairs=4),
           "selective_copying": dict(vocab_size=16, seq_len=256, num_tokens_to_copy=16)}
 
 
-def verify_file(path, arch, task, seed, weights):
+def verify_file(path, arch, task, seed, weights, *, original=True):
     def check(condition, message):
         if not condition:
             raise ValueError(f"{path.name}: {message}")
@@ -26,6 +26,8 @@ def verify_file(path, arch, task, seed, weights):
     rows = [json.loads(line) for line in path.read_text().splitlines()]
     settings, epochs, end = rows[0]["settings"], rows[1:-1], rows[-1]
     expected = dict(PROTOCOL, architecture=arch, task=task, seed=seed, config=CONFIG[task])
+    if not original:
+        del expected['commit'], expected['gpu']
     check(expected.items() <= settings.items(), "settings mismatch")
     check([r['epoch'] for r in epochs] == list(range(1, 21)), "missing epochs")
     check(all(math.isfinite(r['train_loss']) for r in epochs), "training loss")
@@ -53,7 +55,7 @@ def verify_file(path, arch, task, seed, weights):
                 curve=[r["validation"]["accuracy"] for r in epochs])
 
 
-def audit(folder, weights, partial):
+def audit(folder, weights, partial, *, original=True):
     runs = []
     for task in TASKS:
         for arch in MODELS:
@@ -61,7 +63,7 @@ def audit(folder, weights, partial):
                 path = folder / f"{arch}-{task}-{seed}.jsonl"
                 if partial and (not path.exists() or not path.with_suffix(".pt").exists()):
                     continue
-                runs.append(verify_file(path, arch, task, seed, weights))
+                runs.append(verify_file(path, arch, task, seed, weights, original=original))
     if weights and not partial:
         sums = {}
         for line in (folder / 'SHA256SUMS').read_text().splitlines():

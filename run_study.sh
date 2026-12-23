@@ -1,19 +1,29 @@
 #!/usr/bin/env bash
+# Run in a new directory so a checkout never reuses published numbers.
 set -euo pipefail
 export FLA_DISABLE_BACKEND_DISPATCH=1 OMP_NUM_THREADS=4
-export STUDY_COMMIT="${STUDY_COMMIT:-$(git rev-parse HEAD 2>/dev/null || cat REVISION)}"
+export STUDY_COMMIT="${STUDY_COMMIT:-$(git rev-parse HEAD 2>/dev/null || cat REVISION 2>/dev/null || echo unknown)}"
 PY=.venv/bin/python
-mkdir -p results
-for stage in chain train profile; do
-  "$PY" -u -m benchmarks.study "$stage"
+OUT="${1:-results/reproduction}"
+if [[ -e "$OUT" && "${RESUME:-0}" != 1 ]]; then
+    echo "Choose a fresh output directory or use RESUME=1 with the same code and device." >&2
+    exit 2
+fi
+mkdir -p "$OUT"
+if [[ -e "$OUT/REVISION" && "$(cat "$OUT/REVISION")" != "$STUDY_COMMIT" ]]; then
+    echo "Cannot combine revisions" >&2
+    exit 2
+fi
+echo "$STUDY_COMMIT" > "$OUT/REVISION"
+if [[ -z "${WEIGHTS:-}" ]]; then
+    "$PY" -u -m training.recall_suite --output "$OUT/recall"
+    WEIGHTS="$OUT/recall/main"
+fi
+for stage in chain train profile grid retry; do
+    "$PY" -u -m benchmarks.study "$stage" --out "$OUT/gpu-study"
 done
-if [[ -f results/recall-6c7f63c/READY ]]; then
-  "$PY" -u -m training.transfer --backend cuda --n 1280 --batch 16 --out results/transfer-cuda
-fi
-"$PY" -u -m benchmarks.study grid
-"$PY" -u -m benchmarks.study retry
-"$PY" -u -m training.ablation
-if [[ -f results/recall-6c7f63c/READY ]]; then
-  "$PY" -u -m training.transfer --backend cuda --n 1280 --batch 16 --out results/transfer-cuda
-fi
-echo COMPLETE
+"$PY" -u -m benchmarks.cache_experiment --out "$OUT/cache-study"
+"$PY" -u -m training.ablation --out "$OUT/lr"
+"$PY" -u -m training.transfer --backend cuda --n 1280 --batch 16 --weights "$WEIGHTS" --out "$OUT/transfer-cuda"
+"$PY" -u -m training.intervention --cuda --n 1280 --weights "$WEIGHTS" --out "$OUT/intervention-cuda"
+echo "Complete. Use python -m benchmarks.study_report --root $OUT --weights $WEIGHTS"

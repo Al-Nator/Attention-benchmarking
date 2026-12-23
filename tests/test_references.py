@@ -8,6 +8,10 @@ from copy import deepcopy
 
 import pytest
 import torch
+
+if not torch.cuda.is_available():
+    pytest.skip("requires a CUDA device", allow_module_level=True)
+
 import torch.nn.functional as F
 from fla.ops.gated_delta_rule import chunk_gated_delta_rule, naive_recurrent_gated_delta_rule
 from fla.ops.gla import chunk_gla

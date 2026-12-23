@@ -6,6 +6,10 @@ Follows docs/benchmark_protocol.md, section 8. Needs a GPU.
 import pytest
 import torch
 
+if not torch.cuda.is_available():
+    pytest.skip("requires a CUDA device", allow_module_level=True)
+
+
 from src.metrics import relative_rms
 from src.models import LAYERS, build
 

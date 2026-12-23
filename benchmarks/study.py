@@ -9,19 +9,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import torch
+from src.compact import compact
 from benchmarks.sparse_config import Case, MODES
 from benchmarks.sparse_checks import cache_metrics, compare, NumericalFailure
 
 ARCH = ('full_mha', 'swa', 'linear', 'gla', 'nsa', 'full_gqa', 'full_mqa')
-
-
-def compact(cache):
-    """The final normalizer slice can be contiguous and still alias the entire prefix."""
-    data = cache[0]
-    kv, z = data['recurrent_state']
-    if z.untyped_storage().nbytes() > z.nbytes:
-        data['recurrent_state'] = (kv, z.clone(memory_format=torch.contiguous_format))
-    return cache
 
 
 def grid():
