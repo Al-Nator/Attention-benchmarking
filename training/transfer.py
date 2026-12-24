@@ -56,6 +56,9 @@ def paired(task, length, n, seed=103):
 
 def logical_bytes(arch, length):
     """Per sequence, two layers, BF16 KV, FP32 recurrent matrices and BF16 KLA z."""
+    if arch in ('flashrnn', 'pararnn'):
+        # Two BF16 LSTM states or one FP32 GRU state per block.
+        return 2 * 1024 * 4
     if arch == 'mamba':
         return 2 * (2 * 1024) * (4 + 16) * 2
     if arch in ('gdn', 'kda'):
@@ -118,6 +121,7 @@ def main():
     parser.add_argument('--n',type=int,default=64)
     parser.add_argument('--batch',type=int,default=4)
     group = parser.add_mutually_exclusive_group()
+    group.add_argument('--rnn', action='store_true', help='Use the 18 nonlinear RNN checkpoints')
     group.add_argument('--extra', action='store_true', help='Use the 27 GDN, KDA and MLA CUDA checkpoints')
     group.add_argument('--extension', action='store_true', help='Use the 27 GQA, MQA and Mamba CUDA checkpoints')
     args = parser.parse_args()
@@ -127,11 +131,13 @@ def main():
     args.out.mkdir(parents=True,exist_ok=True)
     sums = {v:k for k,v in (line.split() for line in (args.weights/'SHA256SUMS').read_text().splitlines())}
     files = sorted(args.weights.glob('*.pt'), key=lambda p:p.stem.split('-')[::-1])
-    if args.extra or args.extension:
+    if args.extra or args.extension or args.rnn:
         cohort = ('gdn', 'kda', 'mla') if args.extra else ('full_gqa', 'full_mqa', 'mamba')
+        if args.rnn:
+            cohort = ('flashrnn', 'pararnn')
         expected = {f'{a}-{t}-{s}' for a in cohort for t in TASKS for s in (42,43,44)}
         if args.backend != 'cuda' or {p.stem for p in files} != expected:
-            parser.error('Expected CUDA and all 27 extra checkpoints')
+            parser.error(f'Expected CUDA and all {len(expected)} checkpoints')
     elif len(files) != 45:
         raise ValueError('Expected all 45 checkpoints')
     for f in files:

@@ -125,8 +125,12 @@ def result_row(name, mode, batch, length):
                dtype="bf16", commit=git_commit(), series="F" if decode else "A",
                timing_method="cuda_events", cache_policy="fresh_prefill" if decode else None,
                config_id=f"{name}-{mode}-b{batch}-len{length}", error=None)
-    if name == "mamba":
+    if name in ("mamba", "flashrnn", "pararnn"):
         row.update(H_q=None, H_kv=None, d_k=None, d_v=None)
+    if name in ("flashrnn", "pararnn"):
+        row.update(architecture_params=dict(heads=16, head_dim=64,
+                   cell="diagonal GRU" if name == "pararnn" else "LSTM"),
+                   recurrence_dtype="fp32" if name == "pararnn" else "bf16")
     row.update(state_dtype=None, state_layout=None, state_logical_bytes=None,
                state_allocated_bytes=None, workspace_bytes=None, compile_mode="eager",
                time_compile_ms=None)

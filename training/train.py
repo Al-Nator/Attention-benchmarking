@@ -111,7 +111,7 @@ def train(args):
     print(json.dumps(dict(best_epoch=best_epoch, test=evaluate(model, test, args.task))), flush=True)
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--architecture", choices=LAYERS, required=True)
     parser.add_argument("--task", choices=TASKS, required=True)
@@ -127,7 +127,7 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--data-seed", type=int, default=100)
     parser.add_argument("--validation-only", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if not 0 <= args.data_seed <= 2**32 - 3:
         parser.error("--data-seed must fit three consecutive uint32 seeds")
     train(args)

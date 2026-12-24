@@ -25,6 +25,8 @@ def random_input(length):
 
 @pytest.fixture(params=LAYERS)
 def layer(request):
+    if request.param in ("pararnn", "flashrnn"):
+        pytest.importorskip(request.param)
     if request.param == "mamba":
         pytest.importorskip("mamba_ssm", reason="Install the optional Mamba extension")
     torch.manual_seed(42)

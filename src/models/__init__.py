@@ -7,6 +7,7 @@ from src.models.fla_wrapper import FLAWrapper
 from src.models.full_attention.optimized import FlashAttention
 from src.models.mla.optimized import LatentAttention
 from src.models.mamba import MambaLayer
+from src.models.nonlinear import FlashLSTM, ParaGRU
 
 HEAD_DIM = 64
 
@@ -23,6 +24,8 @@ def fla_layer(layer_class, d_model, num_heads, **args):
 
 # name -> function(d_model, num_heads) creating the layer
 LAYERS = {
+    "flashrnn": FlashLSTM,
+    "pararnn": ParaGRU,
     "mamba": lambda d, h: MambaLayer(d),
     # FLA 0.6.0 Attention + FlashAttention-2, with each variant selected by configuration.
     # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/attn.py
@@ -55,4 +58,5 @@ LAYERS = {
 
 def build(name, d_model=1024):
     """Create a layer from LAYERS on the GPU in bf16, the main precision of the protocol."""
-    return LAYERS[name](d_model, d_model // HEAD_DIM).to("cuda", torch.bfloat16)
+    dtype = torch.float32 if name == "pararnn" else torch.bfloat16
+    return LAYERS[name](d_model, d_model // HEAD_DIM).to("cuda", dtype)

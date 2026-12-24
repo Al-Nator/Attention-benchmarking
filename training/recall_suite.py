@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 
-ARCHS = "full_mha swa linear gla nsa full_gqa full_mqa mla gdn kda mamba".split()
+ARCHS = "full_mha swa linear gla nsa full_gqa full_mqa mla gdn kda mamba flashrnn pararnn".split()
 TASKS = ["mqar", "overwrite", "selective_copying"]
 
 
