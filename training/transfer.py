@@ -93,24 +93,46 @@ def evaluate(state, args):
         else:
             x, y = paired(task, length, args.n)
         n, size = x.shape
-        correct = []
-        for a,b in zip(x.split(args.batch), y.split(args.batch)):
-            mask = b != -100
-            if args.backend == 'cuda':
-                with torch.autocast('cuda', dtype=torch.bfloat16):
-                    logits = model(a.cuda(), mask.cuda()).cpu()
-            else:
-                logits = predict(state['model'], arch, a, mask)
-            if not torch.isfinite(logits).all():
+        def predict_batches(batch):
+            correct = []
+            invalid = 0
+            for a, b in zip(x.split(batch), y.split(batch)):
+                mask = b != -100
+                if args.backend == 'cuda':
+                    with torch.autocast('cuda', dtype=torch.bfloat16):
+                        logits = model(a.cuda(), mask.cuda()).cpu()
+                else:
+                    logits = predict(state['model'], arch, a, mask)
+                invalid += (~torch.isfinite(logits).view(len(a), -1).all(1)).sum().item()
+                correct.append((logits.argmax(-1) == b[mask]).view(len(a), -1))
+            return torch.cat(correct), invalid
+
+        ok, invalid = predict_batches(args.batch)
+        diagnostic = {}
+        if invalid:
+            if arch != "pararnn" or length is None or args.backend != "cuda":
                 raise ValueError('nonfinite logits')
-            correct.append((logits.argmax(-1) == b[mask]).view(len(a), -1))
-        ok = torch.cat(correct)
+            # Keep failures explicit. Re-evaluate the entire stress condition with
+            # the same tensors and Apple's sequential GRU, never patch individual answers.
+            from pararnn.rnn_cell.rnn_cell_application import RNNCellApplicationMode as Mode
+            for block in model.blocks:
+                block[1].cell.mode = Mode.SEQUENTIAL
+            try:
+                ok, bad = predict_batches(256)
+                if bad:
+                    raise ValueError("nonfinite sequential GRU")
+            finally:
+                for block in model.blocks:
+                    block[1].cell.mode = Mode.PARALLEL_FUSED
+            diagnostic = dict(parallel_invalid_examples=invalid, evaluation="sequential",
+                              sequential_batch=256)
+            print("GRU sequential control", task, seed, length, invalid, flush=True)
         yield dict(architecture=arch, task=task, seed=seed, epoch=state['epoch'],
                    condition='paired' if length else 'original', length=size,
                    examples=n, targets=ok.numel(), accuracy=ok.float().mean().item(),
                    exact=ok.all(1).float().mean().item(), position=ok.float().mean(0).tolist(),
                    parameters=settings['parameters'], logical_bytes=logical_bytes(arch,size),
-                   backend=args.backend, torch=str(torch.__version__))
+                   backend=args.backend, torch=str(torch.__version__), **diagnostic)
 
 
 def main():
