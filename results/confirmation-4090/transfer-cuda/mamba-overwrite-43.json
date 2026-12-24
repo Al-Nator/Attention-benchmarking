@@ -1,0 +1,116 @@
+[
+  {
+    "architecture": "mamba",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 14,
+    "condition": "original",
+    "length": 65,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.6343749761581421,
+    "exact": 0.6343749761581421,
+    "position": [
+      0.6343749761581421
+    ],
+    "parameters": 13600768,
+    "logical_bytes": 163840,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mamba",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 14,
+    "condition": "paired",
+    "length": 65,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.4898437559604645,
+    "exact": 0.4898437559604645,
+    "position": [
+      0.4898437559604645
+    ],
+    "parameters": 13600768,
+    "logical_bytes": 163840,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mamba",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 14,
+    "condition": "paired",
+    "length": 129,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.4312500059604645,
+    "exact": 0.4312500059604645,
+    "position": [
+      0.4312500059604645
+    ],
+    "parameters": 13600768,
+    "logical_bytes": 163840,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mamba",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 14,
+    "condition": "paired",
+    "length": 257,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.35859376192092896,
+    "exact": 0.35859376192092896,
+    "position": [
+      0.35859376192092896
+    ],
+    "parameters": 13600768,
+    "logical_bytes": 163840,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mamba",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 14,
+    "condition": "paired",
+    "length": 513,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.23203125596046448,
+    "exact": 0.23203125596046448,
+    "position": [
+      0.23203125596046448
+    ],
+    "parameters": 13600768,
+    "logical_bytes": 163840,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  },
+  {
+    "architecture": "mamba",
+    "task": "overwrite",
+    "seed": 43,
+    "epoch": 14,
+    "condition": "paired",
+    "length": 1025,
+    "examples": 1280,
+    "targets": 1280,
+    "accuracy": 0.06718750298023224,
+    "exact": 0.06718750298023224,
+    "position": [
+      0.06718750298023224
+    ],
+    "parameters": 13600768,
+    "logical_bytes": 163840,
+    "backend": "cuda",
+    "torch": "2.9.1+cu128"
+  }
+]

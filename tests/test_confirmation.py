@@ -37,6 +37,7 @@ def test_archived_confirmation():
     tables = confirmation(root, original)
     rows = tables["confirmation"]
     assert len(rows) == 47 and sum(r["original_unstable"] for r in rows) == 15
+    assert len(tables["warmup"]) == 47 and all(r['warmup'] == 100 for r in tables['warmup'])
     assert len(tables["quality_extension"]) == 9
     assert sum(r["n"] for r in tables["quality_extension"]) == 27
     assert len(tables["transfer_extension"]) == 51

@@ -1,6 +1,6 @@
 # Attention Benchmarking
 
-**Когда экономия памяти ускоряет модель?** Сравниваем MHA, GQA, MQA, SWA, NSA, KLA и GLA на одной GPU. Для MHA, SWA, NSA, KLA и GLA дополнительно измеряем качество на трёх задачах. Во второй серии на RTX 4090 добавили Gated DeltaNet, Kimi Delta Attention и MLA. Отдельно проверяем собственное ядро Triton для обновления KV-кеша.
+**Когда экономия памяти ускоряет модель?** В проекте 11 архитектур и 99 обучений. Каждую модель обучили на трёх задачах с тремя инициализациями. На A100 сравнили скорость семи механизмов внимания. На RTX 4090 добавили Gated DeltaNet, Kimi Delta Attention, MLA и Mamba-1 с контрольными измерениями. Время сравниваем внутри одной аппаратной серии. Отдельно проверяем собственное ядро Triton для обновления KV-кеша.
 
 [Интерактивный отчёт](results/study/index.html) · [Научный разбор и источники](docs/study.md) · [Материалы защиты](presentation/defense.md) · [Сводка обучения](results/recall-6c7f63c/README.md)
 
@@ -28,7 +28,11 @@
 
 Во второй серии провели ещё 27 обучений. На тех же 1 280 тестовых примерах Overwrite Gated DeltaNet и Kimi Delta Attention ответили правильно во всех трёх запусках. У MLA на этой задаче средняя точность 7,16%, хотя на коротком поиске MQAR она достигает 99,93%. Значит, по одному поиску нельзя судить об умении заменить устаревшее значение. [Результаты обучения](results/study/quality_4090.csv) · [Проверка длинного контекста](results/study/transfer_4090.csv)
 
-![Точность восьми архитектур на трёх синтетических задачах](results/study/recall_8.png)
+В третьей серии обучили GQA, MQA и Mamba-1. Точность GQA и SWA совпала во всех девяти коротких тестах. При переносе вопросов в конец последовательности из 1 024 токенов GQA дала 36,71%, SWA — 0,81%. У Mamba точность копирования составила 99,97% на исходных примерах и 23,74% при другом расположении символов на той же длине. [Точность по инициализациям](results/study/quality_extension.csv) · [Перенос](results/study/transfer_extension.csv).
+
+Все 15 нестабильных случаев RTX измерили повторно вместе с контрольными точками. Порог разброса 10% прошли 13 из 15 после [20 прогревов](results/study/confirmation.csv) и 14 из 15 после [100 прогревов](results/study/warmup.csv). Результаты показаны раздельно.
+
+![Точность одиннадцати архитектур на трёх синтетических задачах](results/study/recall_11.png)
 
 ![Проверка переноса на длинный контекст](results/study/transfer.png)
 
@@ -90,6 +94,9 @@ uv pip install --no-deps --require-hashes -r requirements-mamba.txt
 uv pip check
 bash run_extension.sh results/reproduction/confirmation
 (cd results/reproduction/confirmation && sha256sum -c SHA256SUMS && cd recall/main && sha256sum -c SHA256SUMS)
+OMP_NUM_THREADS=1 FLA_DISABLE_BACKEND_DISPATCH=1 .venv/bin/python -m benchmarks.confirmation \
+  --warmup 100 --out results/reproduction/confirmation/warm/layers
+(cd results/reproduction/confirmation/warm && sha256sum layers/*.json > SHA256SUMS)
 ```
 
 Для проверки опубликованных данных достаточно CPU и команды сборки отчёта выше. Если доступны также 27 исходных файлов весов в `results/confirmation-4090/recall/main`, команда `python -m benchmarks.confirmation_report` дополнительно проверит их хеши и содержимое. Новый запуск сохраняйте отдельно от опубликованного, поскольку у него будет своя ревизия и свои контрольные суммы.

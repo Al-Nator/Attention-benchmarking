@@ -88,7 +88,9 @@ figure{margin:1.4em 0}img{width:100%;height:auto}table{border-collapse:collapse;
 <small id="rtxInfo"></small>
 <div id="confirmation" hidden>
 <h3>Повторные замеры на другой RTX 4090</h3>
+<label>Прогрев перед замером<select id="rtxWarm"><option value="20">20 вызовов</option><option value="100">100 вызовов</option></select></label>
 <p id="confirmationInfo"></p>
+<p>Вторую серию провели после обучения на той же карте. Могли измениться частоты и состояние кеша компилятора. Разницу между сериями нельзя объяснять одним прогревом.</p>
 <p>Режим и длину можно менять над первой таблицей. В каждую группу добавлены MHA, GQA, MQA и Mamba‑1. Звёздочка отмечает 15 исходно нестабильных случаев. Разброс — размах медиан трёх серий, делённый на общую медиану. Для сравнения времени используйте только стабильные строки одной серии.</p>
 <article id="confirmationTable"></article>
 </div>
@@ -97,6 +99,8 @@ figure{margin:1.4em 0}img{width:100%;height:auto}table{border-collapse:collapse;
 <h2>Что выучили три дополнительные модели</h2>
 <p>Ещё 27 обучений по протоколу первых пяти моделей. Для каждой задачи взяли среднюю тестовую точность и стандартное отклонение по трём инициализациям. Веса выбрали по минимальной ошибке на валидации. Для Selective Copying отдельно показываем долю полностью восстановленных ответов.</p>
 <article id="rtxQuality"></article>
+<details id="seedDetails" hidden><summary>Точность GQA, MQA и Mamba по каждой инициализации</summary>
+<article id="seedQuality"></article></details>
 <!-- recall comparison -->
 <p>Для сравнения с первой серией совпадают данные, ширина, число блоков и бюджет обучения. Число параметров различается. Эти задачи проверяют память на коротких последовательностях и не показывают качество генерации текста.</p>
 <div id="rtxTransfer" hidden>
@@ -142,14 +146,13 @@ if(d.gpu_4090){
  $('rtx').hidden=false
  const gpuNames={...names,gdn:'Gated DeltaNet',kda:'Kimi Delta Attention',mla:'MLA',mamba:'Mamba‑1'}
  const newModels=['gdn','kda','mla',...(d.quality_extension?['full_gqa','full_mqa','mamba']:[])]
- if(d.confirmation){
-  $('confirmation').hidden=false
-  const repeats=d.confirmation.filter(r=>r.original_unstable)
-  $('confirmationInfo').textContent='Из '+repeats.length+' нестабильных случаев порог 10% прошли '+repeats.filter(r=>r.stable).length+'. Всего стабильны '+d.confirmation.filter(r=>r.stable).length+' из '+d.confirmation.length+' замеров новой серии.'
- }
  function showRtx(){
   if(d.confirmation){
-   const next=d.confirmation.filter(r=>r.mode===$('rtxMode').value&&r.length===+$('rtxLen').value)
+   $('confirmation').hidden=false
+   const series=$('rtxWarm').value==='100'?d.warmup:d.confirmation
+   const repeats=series.filter(r=>r.original_unstable)
+   $('confirmationInfo').textContent='Из '+repeats.length+' нестабильных случаев порог 10% прошли '+repeats.filter(r=>r.stable).length+'. Всего стабильны '+series.filter(r=>r.stable).length+' из '+series.length+' замеров этой серии.'
+   const next=series.filter(r=>r.mode===$('rtxMode').value&&r.length===+$('rtxLen').value)
    table('confirmationTable',['Слой','Медиана, мс','p10–p90, мс','Пик, МиБ','Состояние, МиБ','Разброс раньше, %','Разброс сейчас, %'],
     next.map(r=>[gpuNames[r.architecture]+(r.original_unstable?' *':''),r.stable?f(r.latency_p50_ms,3):'Нестабильно',f(r.latency_p10_ms,3)+'–'+f(r.latency_p90_ms,3),mib(r.peak_allocated_bytes),mib(r.state_logical_bytes),r.prior_spread==null?'—':pct(r.prior_spread),pct(r.spread)]))
   }
@@ -157,11 +160,16 @@ if(d.gpu_4090){
   table('rtxTable',['Слой','Медиана, мс','p10–p90, мс','Пик, МиБ','Кеш, МиБ','Выделено под кеш, МиБ','Буфер, МиБ','Разброс, %'],
    rows.map(r=>[gpuNames[r.architecture],r.stable?f(r.latency_p50_ms,3):'Нестабильно',f(r.latency_p10_ms,3)+'–'+f(r.latency_p90_ms,3),mib(r.peak_allocated_bytes),mib(r.state_logical_bytes),mib(r.state_allocated_bytes),mib(r.workspace_bytes),pct(r.spread)]))
  }
- $('rtxMode').onchange=showRtx;$('rtxLen').onchange=showRtx;showRtx()
+ $('rtxMode').onchange=showRtx;$('rtxLen').onchange=showRtx;$('rtxWarm').onchange=showRtx;showRtx()
  $('rtxInfo').textContent='Стабильных точек '+d.gpu_4090.filter(r=>r.stable).length+' из '+d.gpu_4090.length+'. Повторных замеров — '+d.gpu_4090.filter(r=>r.retry).length+'. При разбросе выше 10% медиану исключаем из сравнения.'
  if(d.quality_4090){
   $('rtxTrain').hidden=false
   const quality=d.quality_4090.concat(d.quality_extension||[])
+  if(d.quality_extension){
+   $('seedDetails').hidden=false
+   table('seedQuality',['Модель','Задача','Seed 42, %','Seed 43, %','Seed 44, %','Параметры, млн'],
+    d.quality_extension.map(r=>[gpuNames[r.architecture],({mqar:'MQAR',overwrite:'Overwrite',selective_copying:'Selective Copying'})[r.task],pct(r.seed42),pct(r.seed43),pct(r.seed44),f(r.parameters/1e6,2)]))
+  }
   table('rtxQuality',['Модель','MQAR, %','Overwrite, %','Selective Copying, %','Весь ответ, %'],newModels.map(a=>{
    const scores=['mqar','overwrite','selective_copying'].map(t=>quality.find(r=>r.architecture===a&&r.task===t))
    return [gpuNames[a],...scores.map(r=>pm(r.accuracy,r.sd)),pct(scores[2].exact)]
