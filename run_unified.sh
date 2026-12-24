@@ -29,6 +29,8 @@ if [[ "${SETUP:-1}" == 1 ]]; then
     }
     fetch_rnn flash NX-AI/flashrnn 0486fa244b23a768ecd031d982154c830e502950
     fetch_rnn para apple/ml-pararnn 513d75dade40843bb27ac4a521969997188b5459
+    # Triton 3.5 requires FP32 or FP64 inputs for tl.exp inside triton_tanh.
+    sed -i 's/triton_tanh(matC_t)/triton_tanh(matC_t.to(tl.float32))/' "$vendor/flash/flashrnn/flashrnn/triton_fused/lstm_bw.py"
     # Python 3.11+ disallows an unhashable default instance in a dataclass.
     sed -i 's/newton_config: NewtonConfig = NewtonConfig()/newton_config: NewtonConfig = dataclasses.field(default_factory=NewtonConfig)/' "$vendor/para/pararnn/rnn_cell/rnn_cell_utils.py"
     (cd "$vendor/para" && python setup.py build_ext --inplace)
@@ -36,6 +38,7 @@ fi
 uv pip freeze > "$out/packages.txt"
 python -c 'from flashrnn import flashrnn; from pararnn.rnn_cell.gru_diag_mh import GRUDiagMH'
 python -m pytest -xq --tb=short tests/test_layers.py tests/test_nonlinear_gpu.py -k 'flashrnn or pararnn' | tee "$out/checks.txt"
+grep -q '^8 passed' "$out/checks.txt"
 OMP_NUM_THREADS=1 python -u -m benchmarks.unified --out "$out" --stage layers
 python -u -m benchmarks.unified --out "$out" --stage train
 python -u -m training.transfer --rnn --backend cuda --n 1280 --batch 32 \
