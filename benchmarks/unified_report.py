@@ -83,7 +83,7 @@ def audit(root, base, weights=False):
         require(len(group) == 3 and len({r["parameters"] for r in group}) == 1, row)
         row.update(gpu=group[0]["gpu"], **{f"seed{r['seed']}": r["accuracy"] for r in group})
     data = dict(layers=layers, quality=quality, runs=runs, transfer_rnn=transfer(base, new))
-    if (base/"repeat").exists():
+    if any(not r["stable"] for r in layers):
         data["repeat"] = repeats(base, meta)
     return data
 

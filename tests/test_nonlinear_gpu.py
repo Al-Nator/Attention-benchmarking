@@ -36,3 +36,15 @@ def test_nonlinear_recurrence(name):
     dx, = torch.autograd.grad(y, x, upstream)
     ref_dx, = torch.autograd.grad(ref, x, upstream.float())
     assert relative_rms(dx, ref_dx) < .03
+
+    if name == "flashrnn":
+        # Strong negative writes force c below -44, where exp(-2*c) overflows FP32.
+        with torch.no_grad():
+            layer.proj.weight.zero_()
+            layer.recurrent.zero_()
+            layer.bias.fill_(16)
+            layer.bias[2].fill_(-16)
+        extreme = layer(x)
+        assert torch.isfinite(extreme).all() and (extreme[:, -1] < -.99).all()
+        grad, = torch.autograd.grad(extreme, x, upstream)
+        assert torch.isfinite(grad).all()
