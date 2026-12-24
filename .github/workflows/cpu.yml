@@ -18,3 +18,4 @@ jobs:
       - run: python -m training.recall_suite --dry-run
       - run: python -m pip install matplotlib==3.10.0
       - run: python -m benchmarks.study_report --output results/rebuilt
+      - run: python -m benchmarks.unified_report --output results/rebuilt/unified

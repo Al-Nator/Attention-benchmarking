@@ -1,0 +1,4 @@
+architecture,task,length,seed,parallel_invalid_examples,examples,evaluation,accuracy
+pararnn,selective_copying,512,42,8,1280,sequential,0.2569824159145355
+pararnn,selective_copying,1024,42,67,1280,sequential,0.19541016221046448
+pararnn,selective_copying,2048,42,127,1280,sequential,0.156982421875

@@ -1,0 +1,1 @@
+{"gpu": "NVIDIA A100-SXM4-80GB", "uuid": "a38ee15c88b98df2", "torch": "2.9.1+cu128", "cuda": "12.8", "commit": "cbe67f811c8f59dcaa13c72c737a642960d68c99"}

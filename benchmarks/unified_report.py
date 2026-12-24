@@ -82,10 +82,31 @@ def audit(root, base, weights=False):
         group = [r for r in runs if (r["model"], r["task"]) == (row["architecture"], row["task"])]
         require(len(group) == 3 and len({r["parameters"] for r in group}) == 1, row)
         row.update(gpu=group[0]["gpu"], **{f"seed{r['seed']}": r["accuracy"] for r in group})
-    data = dict(layers=layers, quality=quality, runs=runs, transfer_rnn=transfer(base, new))
+    stress, controls = transfer_checks(base, new)
+    data = dict(layers=layers, quality=quality, runs=runs, transfer_rnn=stress)
+    if controls:
+        data["sequential_control"] = controls
     if any(not r["stable"] for r in layers):
         data["repeat"] = repeats(base, meta)
     return data
+
+
+def transfer_checks(base, runs):
+    """Exclude any non-finite parallel condition from the three-seed comparison."""
+    groups = transfer(base, runs)
+    exclude, controls = set(), []
+    for r in runs:
+        file = base / "transfer-cuda" / "{model}-{task}-{seed}.json".format(**r)
+        for obs in json.loads(file.read_text()):
+            if "evaluation" in obs or "parallel_invalid_examples" in obs:
+                require(obs["architecture"] == "pararnn" and obs["condition"] == "paired"
+                        and obs["evaluation"] == "sequential" and obs["sequential_batch"] == 256
+                        and 0 < obs["parallel_invalid_examples"] <= obs["examples"], file)
+                exclude.add((obs["architecture"], obs["task"], obs["condition"], obs["length"]))
+                controls.append({k: obs[k] for k in ("architecture", "task", "length", "seed",
+                                 "parallel_invalid_examples", "examples", "evaluation", "accuracy")})
+    return [g for g in groups if (g["arch"], g["task"], g["condition"], g["length"])
+            not in exclude], controls
 
 
 def repeats(base, meta):
@@ -228,6 +249,29 @@ small{color:#43586b}.flag{color:#a34c0d}
 <tbody id="rows"></tbody></table>""")
     parts.append(f'<p class="flag">* Разброс медиан выше 10% у {unstable} из 195 замеров. '
                  'Малые различия в этих случаях ненадёжны.</p></section>')
+    if "repeat" in data:
+        remaining = sum(not r["stable"] for r in data["repeat"])
+        parts.append(f'<section><h2>Проверка устойчивости</h2><p>Повторили все {unstable} '
+                     f'нестабильных измерений. Выше порога остались {remaining}. '
+                     'В таблице сохранены первые измерения.</p><table><thead><tr>'
+                     '<th>Слой</th><th>Режим</th><th>Батч × длина</th><th>Было, мс</th>'
+                     '<th>Повтор, мс</th><th>Разброс повтора</th></tr></thead><tbody>')
+        for r in data["repeat"]:
+            parts.append(f'<tr><td>{LABELS[r["architecture"]]}</td><td>{TITLES[MODES.index(r["mode"])]}</td>'
+                         f'<td>{r["B"]} × {r["length"]}</td><td>{r["first_p50_ms"]:.3f}</td>'
+                         f'<td>{r["latency_p50_ms"]:.3f}</td><td>{100*r["spread"]:.1f}%</td></tr>')
+        parts.append('</tbody></table></section>')
+    if "sequential_control" in data:
+        parts.append('<section><h2>Где параллельная GRU дала сбой</h2><p>На удлинённых входах ParaRNN '
+                     'вернула нечисловые значения. Каждую затронутую выборку целиком пересчитали пошагово '
+                     'с теми же весами. Эти контрольные результаты исключены из основного сравнения.</p>'
+                     '<table><thead><tr><th>Задача</th><th>Инициализация</th><th>Длина</th>'
+                     '<th>Примеров со сбоем</th><th>Пошаговая точность</th></tr></thead><tbody>')
+        for r in data["sequential_control"]:
+            parts.append(f'<tr><td>{TASKS[r["task"]]}</td><td>{r["seed"]}</td><td>{r["length"]}</td>'
+                         f'<td>{r["parallel_invalid_examples"]} из {r["examples"]}</td>'
+                         f'<td>{100*r["accuracy"]:.2f}%</td></tr>')
+        parts.append('</tbody></table></section>')
     for name, title in zip(("speed", "memory", "quality"), ("Скорость","Память","Качество")):
         parts.append(f'<section id="{name}"><img alt="{title}" src="{img(name)}"></section>')
     parts.append(f"""<section id="how"><h2>Что именно измеряли</h2>
