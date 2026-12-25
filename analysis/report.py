@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from benchmarks.grid import points
+from benchmarks.grid import Point, points
 
 LATENCY = "latency_p50_ms"
 KEY = ["mode", "B", "length", "H_q"]
@@ -27,7 +27,13 @@ def read_layers(path):
             raise ValueError(f"{path}: mixed devices or protocols")
         protocol = run
         key = row["config_id"]
-        row["length"] = row["L"] or row["T"]
+        row["length"] = row["L"] if row["mode"] == "decode" else row["T"]
+        if row.get("sweep"):
+            window = row.get("window_size") if row["architecture"] == "swa" else None
+            point = Point(row["architecture"], row["mode"], row["B"], row["length"],
+                          row["H_q"], None if window == 512 else window)
+            if point.id != key or point.series != row["series"]:
+                raise ValueError(f"{key}: inconsistent layer configuration")
         samples = row.pop("latency_samples_ms", None)
         row.pop("sweep", None)
         if row["status"] == "OK":
@@ -102,6 +108,9 @@ def read_quality(folder, grid):
         task = settings["task"]
         key = dict(architecture=settings["architecture"], task=task, seed=settings["seed"])
         protocol = {k: v for k, v in settings.items() if k not in (*key, "parameters", "commit")}
+        if isinstance(grid.get("lr"), dict):
+            if protocol.pop("lr") != grid["lr"][f"{key['architecture']}-{task}"]:
+                raise ValueError(f"{path}: wrong selected learning rate")
         if protocols.setdefault(task, protocol) != protocol:
             raise ValueError(f"{path}: mixed training protocols")
         if ([e["epoch"] for e in epochs] != list(range(1, settings["epochs"] + 1)) or
@@ -109,18 +118,23 @@ def read_quality(folder, grid):
             raise ValueError(f"{path}: incomplete epochs or invalid validation selection")
         test = end["test"]
         mixed = isinstance(settings["config"].get("num_kv_pairs"), list)
-        if not valid_metrics(test, settings["eval_examples"], mixed=mixed):
+        for epoch in epochs:
+            if (not np.isfinite(epoch["train_loss"]) or epoch["train_loss"] < 0 or
+                    not valid_metrics(epoch["validation"], settings)):
+                raise ValueError(f"{path}: invalid metrics at epoch {epoch['epoch']}")
+        if not valid_metrics(test, settings):
             raise ValueError(f"{path}: invalid test metrics")
         key.update(width=settings["width"], depth=settings["depth"])
-        runs.append(dict(**key, parameters=settings["parameters"], gpu=settings["gpu"],
+        runs.append(dict(**key, lr=settings["lr"], parameters=settings["parameters"], gpu=settings["gpu"],
                          length=settings["config"]["seq_len"], epoch=end["best_epoch"],
                          **test))
         control = folder / "transfer" / path.with_suffix(".json").name
         if control.exists():
             obj = json.loads(control.read_text())
             meta = obj["settings"]
+            fields = (*key, "config", "eval_examples", "data_seed")
             if (meta["checkpoint_sha256"] != end["checkpoint_sha256"] or
-                    any(meta[k] != v for k, v in key.items()) or meta["config"] != settings["config"]):
+                    any(meta[k] != settings[k] for k in fields)):
                 raise ValueError(f"{control}: wrong checkpoint")
             expected_pairs = grid.get("eval_pairs", []) if task == "mqar" else []
             if (meta["lengths"] != grid["eval_lengths"][task] or
@@ -146,18 +160,32 @@ def read_quality(folder, grid):
                 raise ValueError(f"{control}: incomplete or duplicate transfer conditions")
             for row in obj["rows"]:
                 row.setdefault("num_kv_pairs", tail)
-                if task == "mqar" and row["targets"] != row["examples"] * row["num_kv_pairs"]:
-                    raise ValueError(f"{control}: incorrect MQAR pair count")
-                if not valid_metrics(row, settings["eval_examples"]):
+                if not valid_metrics(row, settings):
                     raise ValueError(f"{control}: invalid transfer metrics")
                 transfer.append(dict(**key, **row))
     return pd.DataFrame(runs), pd.DataFrame(transfer)
 
 
-def valid_metrics(row, examples, *, mixed=False):
-    """With variable target counts, sequence accuracy can exceed token accuracy."""
-    return (row["examples"] == examples and np.isfinite(row["loss"]) and row["loss"] >= 0
-            and 0 <= row["exact_match"] <= 1 and 0 <= row["accuracy"] <= 1
+def valid_metrics(row, settings):
+    """Check target counts against the generator's split, including uneven MQAR groups."""
+    n, config = settings["eval_examples"], settings["config"]
+    counts = config.get("num_tokens_to_copy", 16) if settings["task"] == "selective_copying" else 1
+    if settings["task"] == "mqar":
+        counts = row.get("num_kv_pairs", config.get("num_kv_pairs", 8))
+    mixed = isinstance(counts, list)
+    if mixed:
+        size, extra = divmod(n, len(counts))
+        targets = size * sum(counts) + sum(counts[:extra])
+    else:
+        targets = n * counts
+    scores = [row["accuracy"], row["exact_match"], row.get("baseline_accuracy", 0),
+              row.get("baseline_exact", 0)]
+    changed = row.get("changed_examples", 0)
+    if changed:
+        scores.append(row.get("changed_accuracy"))
+    return (row["examples"] == n and row["targets"] == targets and 0 <= changed <= n
+            and np.isfinite(row["loss"]) and row["loss"] >= 0
+            and all(s is not None and 0 <= s <= 1 for s in scores)
             and (mixed or row["exact_match"] <= row["accuracy"]))
 
 
@@ -170,7 +198,7 @@ def summarize(frame, groups, seeds):
     for col in metrics:
         if col in frame:
             agg[col] = ["mean", "std"]
-    for col in ("parameters", "gpu", "baseline_accuracy", "baseline_exact", "changed_examples"):
+    for col in ("lr", "parameters", "gpu", "baseline_accuracy", "baseline_exact", "changed_examples"):
         if col in frame:
             agg[col] = "first"
     table = frame.groupby(groups, dropna=False).agg(agg)

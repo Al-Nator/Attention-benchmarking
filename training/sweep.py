@@ -27,7 +27,7 @@ def arguments(description, *, transfer=False):
     return parser.parse_args()
 
 
-def jobs(args):
+def jobs(args, *, lr=None):
     """Yield the expected settings and output paths, excluding transfer-only options."""
     config = json.loads(args.config.read_text())
     tasks = json.loads(args.tasks_config.read_text())
@@ -38,6 +38,10 @@ def jobs(args):
         for task in args.task or tasks:
             if arch in controls and task not in controls[arch]:
                 continue
+            if lr is not None:
+                params["lr"] = lr
+            elif isinstance(config["lr"], dict):
+                params["lr"] = config["lr"][f"{arch}-{task}"]
             for seed in seeds:
                 name = f"{arch}-{task}-{seed}"
                 log = args.root / "metrics" / "training" / f"{name}.jsonl"
@@ -45,14 +49,16 @@ def jobs(args):
                 yield dict(params, architecture=arch, task=task, seed=seed), log, weights
 
 
-def verify(log, weights, expected):
+def verify(log, weights, expected, *, validation_only=False):
     """Bind the final test record to the exact settings and checkpoint on disk."""
     start, *epochs, end = map(json.loads, log.read_text().splitlines())
     settings = start["settings"]
     if any(settings.get(k) != v for k, v in expected.items()):
         raise ValueError(f"{log}: incompatible training settings, use a fresh --root")
-    if [e["epoch"] for e in epochs] != list(range(1, settings["epochs"] + 1)) or "test" not in end:
+    if [e["epoch"] for e in epochs] != list(range(1, settings["epochs"] + 1)):
         raise ValueError(f"{log}: incomplete training")
+    if ("test" in end) == validation_only:
+        raise ValueError(f"{log}: unexpected evaluation stage")
     if min(epochs, key=lambda e: e["validation"]["loss"])["epoch"] != end["best_epoch"]:
         raise ValueError(f"{log}: incorrect selection epoch")
     if file_hash(weights) != end["checkpoint_sha256"]:
@@ -60,16 +66,18 @@ def verify(log, weights, expected):
     return settings, end
 
 
-def main():
+def run(args, *, candidate_lr=None):
     """Publish a run only after the process, log and saved weights agree."""
-    args = arguments(__doc__)
     tasks = json.loads(args.tasks_config.read_text())
     identity = None if args.dry_run else environment()["environment_id"]
-    for params, log, weights in jobs(args):
+    validation_only = candidate_lr is not None
+    for params, log, weights in jobs(args, lr=candidate_lr):
         cmd = [sys.executable, "-m", "training.train", "--config", str(args.tasks_config),
                "--checkpoint", str(weights)]
         for key, value in params.items():
             cmd.extend(["--" + key.replace("_", "-"), str(value)])
+        if validation_only:
+            cmd.append("--validation-only")
         if args.dry_run:
             print(*cmd)
             continue
@@ -77,16 +85,16 @@ def main():
         if not args.resume and (log.exists() or weights.exists()):
             raise FileExistsError(f"{log.stem}: use --resume or a fresh --root")
         if log.exists():
-            verify(log, weights, expected)
+            verify(log, weights, expected, validation_only=validation_only)
             continue
         print(log.stem, flush=True)
         log.parent.mkdir(parents=True, exist_ok=True)
         tmp = log.with_suffix(".partial")
         with tmp.open("w") as stream:
             subprocess.run(cmd, stdout=stream, check=True)
-        verify(tmp, weights, expected)
+        verify(tmp, weights, expected, validation_only=validation_only)
         tmp.replace(log)
 
 
 if __name__ == "__main__":
-    main()
+    run(arguments(__doc__))

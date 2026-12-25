@@ -97,8 +97,18 @@ def train_epoch(model, loader, optimizer):
     return train_sum / train_targets
 
 
+def score_test(model, settings):
+    """Generate the held-out split only after selecting the epoch and learning rate."""
+    task, config = settings["task"], settings["config"]
+    data = TASKS[task](**config, num_examples=settings["eval_examples"], seed=settings["data_seed"] + 2)
+    loader = DataLoader(TensorDataset(*data), batch_size=settings["batch"])
+    metrics = evaluate(model, loader, task)
+    metrics.update(baseline(task, *data, config))
+    return metrics
+
+
 def train(args):
-    """Select the minimum validation loss, restore its weights and test exactly once."""
+    """Save the best validation epoch and optionally defer testing for LR selection."""
     config = json.loads(args.config.read_text())[args.task]
     torch.manual_seed(args.seed)
     model = RecallModel(args.architecture, config["vocab_size"], args.width, args.depth).cuda()
@@ -106,13 +116,14 @@ def train(args):
                                   betas=(0.9, 0.98))
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     loaders = []
-    for split, count in enumerate((args.train_examples, args.eval_examples, args.eval_examples)):
+    for split, count in enumerate((args.train_examples, args.eval_examples)):
         data = TASKS[args.task](**config, num_examples=count, seed=args.data_seed + split)
         loaders.append(DataLoader(TensorDataset(*data), batch_size=args.batch, shuffle=split == 0,
                                   generator=torch.Generator().manual_seed(args.data_seed)))
-    train_data, validation, test = loaders
+    train_data, validation = loaders
     settings = vars(args).copy()
     settings.pop("checkpoint")
+    settings.pop("validation_only", None)
     settings.update(environment(), config=config, commit=git_commit(),
                     parameters=sum(p.numel() for p in model.parameters()))
     print(json.dumps({"settings": settings}), flush=True)
@@ -127,10 +138,10 @@ def train(args):
             best_weights = {key: value.cpu().clone() for key, value in model.state_dict().items()}
         print(json.dumps(dict(epoch=epoch, train_loss=train_loss, validation=metrics,
                               elapsed_s=perf_counter() - started)), flush=True)
-    model.load_state_dict(best_weights)
-    metrics = evaluate(model, test, args.task)
-    metrics.update(baseline(args.task, *test.dataset.tensors, config))
-    result = dict(best_epoch=best_epoch, test=metrics)
+    result = dict(best_epoch=best_epoch)
+    if not args.validation_only:
+        model.load_state_dict(best_weights)
+        result["test"] = score_test(model, settings)
     if args.checkpoint:
         path = args.checkpoint
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +159,7 @@ def main():
     parser.add_argument("--task", choices=TASKS, required=True)
     parser.add_argument("--config", type=Path, default=Path("configs/tasks.json"))
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--validation-only", action="store_true")
     parser.add_argument("--width", type=positive_int, default=256)
     parser.add_argument("--depth", type=positive_int, default=2)
     parser.add_argument("--batch", type=positive_int, default=64)

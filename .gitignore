@@ -11,3 +11,5 @@ results/metrics/training/
 results/metrics/transfer/
 *.pt
 *.partial
+results/lr/
+results/archive/

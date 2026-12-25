@@ -1,0 +1,85 @@
+{
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "data_seed": 100,
+  "width": 1024,
+  "depth": 2,
+  "batch": 64,
+  "epochs": 20,
+  "train_examples": 12800,
+  "eval_examples": 1280,
+  "lr": {
+    "full_mha-mqar": 0.0001,
+    "full_mha-overwrite": 0.0001,
+    "full_mha-selective_copying": 0.0001,
+    "full_gqa-mqar": 0.0001,
+    "full_gqa-overwrite": 0.0001,
+    "full_gqa-selective_copying": 0.0001,
+    "full_mqa-mqar": 0.0001,
+    "full_mqa-overwrite": 0.0001,
+    "full_mqa-selective_copying": 0.0005,
+    "swa-mqar": 0.0001,
+    "swa-overwrite": 0.0001,
+    "swa-selective_copying": 0.0001,
+    "mla-mqar": 0.0001,
+    "mla-overwrite": 0.0001,
+    "mla-selective_copying": 0.0005,
+    "nsa-mqar": 0.0001,
+    "nsa-overwrite": 0.0001,
+    "nsa-selective_copying": 0.0005,
+    "linear-mqar": 0.001,
+    "linear-overwrite": 0.0001,
+    "linear-selective_copying": 0.0005,
+    "gla-mqar": 0.0005,
+    "gla-overwrite": 0.001,
+    "gla-selective_copying": 0.0001,
+    "gdn-mqar": 0.0005,
+    "gdn-overwrite": 0.001,
+    "gdn-selective_copying": 0.001,
+    "kda-mqar": 0.0001,
+    "kda-overwrite": 0.001,
+    "kda-selective_copying": 0.0005,
+    "gla_conv-mqar": 0.001,
+    "gla_conv-overwrite": 0.001
+  },
+  "weight_decay": 0.1,
+  "controls": {
+    "gla_conv": [
+      "mqar",
+      "overwrite"
+    ]
+  },
+  "eval_pairs": [
+    4,
+    8,
+    12,
+    16
+  ],
+  "eval_lengths": {
+    "mqar": [
+      72,
+      128,
+      256,
+      512,
+      640,
+      1024,
+      2048
+    ],
+    "overwrite": [
+      129,
+      257,
+      513,
+      1025,
+      1027,
+      2049
+    ],
+    "selective_copying": [
+      512,
+      1024,
+      2048
+    ]
+  }
+}
