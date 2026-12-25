@@ -1,92 +1,200 @@
 # Attention Benchmarking
 
-Сравнение механизмов внимания по скорости и потреблению памяти на одном GPU.
+При какой длине контекста линейное или разреженное внимание обгоняет полное? Какой объём памяти нужен каждому слою, чтобы находить, обновлять и копировать данные?
+
+**Статус.** На RTX 4070 Ti SUPER проверены все десять слоёв в трёх режимах, короткое обучение и сборка отчёта. Полный прогон на A100 ещё предстоит.
+
+[Архитектуры и статьи](docs/architectures.md) · [Протокол замеров](docs/benchmark_protocol.md) · [Протокол обучения](docs/training_protocol.md) · [План](docs/plan.md)
+
+## Содержание
+
+1. [🎯 Что сравниваем](#что-сравниваем)
+2. [🛠️ Подготовка и запуск](#подготовка-и-запуск)
+3. [📊 Сетка экспериментов](#сетка-экспериментов)
+4. [📈 Метрики и результаты](#метрики-и-результаты)
+5. [📁 Структура репозитория](#структура-репозитория)
+6. [🧩 Синтетические задачи](#синтетические-задачи)
+
+## Что сравниваем
+
+| Механизм | Слои | Что меняется |
+|---|---|---|
+| Полное внимание | MHA, GQA, MQA | Число KV-голов и объём кеша |
+| Локальное и разреженное | SWA, NSA | Доступ к истории |
+| Латентное | MLA | Представление ключей и значений в кеше |
+| Линейное | Linear, GLA, GDN, KDA | Способ записи и обновления матричного состояния |
+
+**Скорость и память.** Измеряем полный слой с проекциями, гейтами и обновлением кеша. Отдельно замеряем прямой и обратный проходы вместе, обработку префикса (prefill) и генерацию одного токена (decode). Шаг оптимизатора в замер не входит.
+
+**Качество.** В двухслойной модели меняем механизм внимания и сравниваем точность при разных объёмах состояния. Все варианты получают одинаковые данные и бюджет обучения.
+
+## Подготовка и запуск
+
+Нужны Linux x86-64, Python 3.12, uv и GPU NVIDIA с поддержкой BF16. Для декодирования MLA через FlashInfer также нужны CUDA Toolkit с `nvcc`, компилятор C++ и путь к каталогу сборки без пробелов.
+
+```bash
+export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/attention-benchmarking"
+export FLASHINFER_WORKSPACE_BASE="$UV_PROJECT_ENVIRONMENT"
+uv sync --frozen --extra mla
+source "$UV_PROJECT_ENVIRONMENT/bin/activate"
+```
+
+Если установлено несколько версий CUDA, задайте `CUDA_HOME`. Без `--extra mla` доступны все эксперименты, кроме decode для MLA. Альтернативное окружение описано в [Dockerfile](Dockerfile).
+
+### Быстрая проверка
+
+```bash
+python -m benchmarks.layer_sweep --dry-run
+python -m benchmarks.layers --architecture full_gqa --mode prefill \
+  --batch 1 --length 128 --warmup 1 --series 1 --repeats 2
+```
+
+Первая команда выводит план, вторая проверяет один слой на GPU.
+
+### Полный запуск
+
+Выполняйте команды последовательно из корня проекта на одной свободной GPU.
+
+```bash
+python -m benchmarks.layer_sweep --output results/metrics/layers.jsonl --retry-unstable
+python -m training.sweep
+python -m training.transfer
+python -m analysis.report
+```
+
+Первые три команды поддерживают `--dry-run` и `--resume`. При продолжении завершённые задания пропускаются, прерванное обучение начинается с первой эпохи.
+
+<details>
+<summary>Отдельные замеры, обучение и свой каталог результатов</summary>
+
+```bash
+python -m benchmarks.layers --architecture gla --mode prefill --batch 4 --length 4096 --heads 32
+python -m benchmarks.layers --architecture swa --mode decode --batch 4 --length 4096 --window 128
+python -m training.sweep --architecture full_gqa swa --task mqar --seed 42 --root /tmp/recall
+python -m training.transfer --architecture full_gqa swa --task mqar --seed 42 --root /tmp/recall
+python -m analysis.report --root /tmp/recall
+```
+
+Для отдельной серии замеров укажите `--output DIR/metrics/layers.jsonl`, для обучения, переноса и отчёта — `--root DIR`. Путь к собственной сетке задаёт `--config`. Для переноса и отчёта используйте тот же конфиг обучения.
+
+</details>
+
+## Сетка экспериментов
+
+### Производительность · 896 точек
+
+[Конфигурация слоёв](configs/layers.json) · BF16 · ширина 1024 · 16 голов по 64 · окно SWA 512.
+
+| Серия | Что измеряем | Батч | Длина | Точек |
+|---|---|---|---|---:|
+| A | Forward + backward и prefill | 1, 4, 16 | 128–65 536 | 460 |
+| F | Decode при фиксированной длине истории | 1, 4, 16, 32 | 128–65 536 | 340 |
+| E | Разбиение на головы 8 × 128 и 32 × 32 | 4 | 4096, 16 384 | 72 |
+| W | Окна SWA 128 и 1024 | 1, 4 | 4096, 16 384 | 24 |
+
+В A и F предельная длина зависит от батча. В E участвуют MHA, GQA, Linear, GLA, GDN и KDA. Серии E и W охватывают все три режима и используют базовые точки из A и F.
+
+### Качество · 96 обучений и 891 проверка переноса
+
+[Конфигурация обучения](configs/training.json) · 2 слоя · ширина 1024 · 20 эпох · батч 64 · AdamW · начальный LR 0,001.
+
+Каждый из десяти вариантов обучаем на трёх задачах с тремя инициализациями (42, 43, 44). Ещё шесть запусков проверяют GLA со свёрткой на MQAR и Overwrite. Веса выбираем по минимуму потерь на валидации. Перенос проверяем без дообучения.
+
+## Метрики и результаты
+
+`analysis.report` проверяет журналы и сохраняет таблицы в `results/metrics/`. Исходные JSONL и JSON остаются без изменений.
+
+| Файл | Содержимое |
+|---|---|
+| `layers.csv` | Время p10/p50/p90 в мс, токены/с, пик памяти, размер состояния, ускорение относительно MHA и GQA |
+| `crossovers.csv` | Первая длина устойчивого обгона и соседняя длина, на которой он подтвердился |
+| `runs.csv` | Лучшая эпоха и тестовые метрики каждого обучения |
+| `quality.csv` | Средние и выборочные стандартные отклонения по инициализациям |
+| `transfer.csv` | Точность на новых длинах, при другой нагрузке на память и расстановке токенов |
+| `pareto.csv` | Граница Парето по точности токенов и логическому объёму состояния двух слоёв на одну последовательность |
+
+**Скорость.** Ускорение выше 1 означает выигрыш. Сравниваем одинаковые режимы, батчи, длины и число голов запросов. При разбросе медиан серий выше 10% точку исключаем из сравнения. Обгон подтверждаем в A и F, если p90 кандидата ниже p10 базового слоя на двух соседних длинах.
+
+**Качество.** Точность указана долями. Для частичных прогонов проверяйте `runs` и `complete`. На границе Парето остаются модели, для которых нельзя повысить точность или уменьшить состояние без ухудшения второго показателя. Сравнение требует одинаковых условий и полного набора инициализаций.
 
 ## Структура репозитория
 
-- [`src/models/`](src/models/) — общий интерфейс и реестр слоёв FLA. Для MLA добавлен адаптер сжатого кеша под FlashInfer.
-- [`src/kernels/`](src/kernels/) — адаптеры готовых ядер FLA, FA2, SDPA и FA4.
-- [`benchmarks/`](benchmarks/) — замеры целых слоёв и готовых ядер.
-- [`src/metrics.py`](src/metrics.py) — относительная RMS-ошибка для проверки численной точности.
-- [`tests/`](tests/) — проверки численной точности, каузальности, градиентов и декодирования.
-- [`src/tasks/`](src/tasks/) — генераторы синтетических задач MQAR, Overwrite и Selective Copying.
-- [`docs/`](docs/) — [список архитектур](docs/architectures.md), [протокол замеров](docs/benchmark_protocol.md), [план реализации](docs/plan.md) и [заметки по архитектурам](docs/research/).
-- [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock), [`Dockerfile`](Dockerfile) — зависимости и настройка окружения.
-- [`configs/`](configs/) — сетка замеров и настройки задач.
-- [`training/`](training/) — обучение и оценка по [протоколу](docs/training_protocol.md).
-
-Каталоги для результатов
-
-- [`results/metrics/`](results/metrics/) и [`results/figures/`](results/figures/) — результаты замеров и графики.
-- [`presentation/`](presentation/) — материалы презентации.
-
-## Замеры слоёв
-
-Запуск из корня проекта в CUDA-окружении. `--length` задаёт длину префикса, для decode измеряется один следующий токен.
-
-```bash
-python -m benchmarks.layers --architecture gdn --mode decode --batch 1 --length 512
-python -m benchmarks.layer_sweep --architecture full_mha gdn > results/metrics/layers.jsonl
+```text
+Attention-benchmarking/
+├── src/
+│   ├── __init__.py              # Настройка FLA до импорта слоёв
+│   ├── metrics.py               # Относительная RMS-ошибка
+│   ├── models/
+│   │   ├── __init__.py          # Десять слоёв и контроль GLA со свёрткой
+│   │   ├── base.py              # Интерфейс SequenceLayer и адаптер FLA
+│   │   ├── attention.py         # MHA, GQA, MQA и SWA
+│   │   └── mla.py               # MLA со сжатым кешем и FlashInfer
+│   └── tasks/
+│       ├── __init__.py          # Реестр генераторов
+│       ├── mqar.py              # Поиск по нескольким ключам
+│       ├── overwrite.py         # Последнее значение ключа
+│       ├── selective_copying.py # Восстановление порядка токенов
+│       └── licenses/            # Лицензии исходников
+├── benchmarks/
+│   ├── grid.py                  # Конфигурации замеров и их идентификаторы
+│   ├── measure.py               # CUDA Events, память и окружение
+│   ├── layers.py                # Замер полного слоя в одном режиме
+│   └── layer_sweep.py           # Запуск сетки, таймауты и повторы
+├── training/
+│   ├── model.py                 # Общая модель RecallModel
+│   ├── train.py                 # Обучение и оценка одной модели
+│   ├── sweep.py                 # Перебор архитектур, задач и seed
+│   └── transfer.py              # Перенос и проверка SWA без окна
+├── configs/
+│   ├── layers.json              # Длины, батчи, головы и окна SWA
+│   ├── tasks.json               # Параметры обучающих задач
+│   └── training.json            # Бюджет, seed и длины для проверки переноса
+├── analysis/
+│   └── report.py                # Проверки, агрегация, Парето и экспорт CSV
+├── results/                     # Создаётся при запуске
+│   ├── metrics/                 # Журналы запусков и итоговые CSV
+│   └── checkpoints/             # Локальные веса, появляются после обучения
+├── docs/
+│   ├── architectures.md         # Механизмы и реализации
+│   ├── benchmark_protocol.md    # Методика измерения скорости и памяти
+│   ├── training_protocol.md     # Задачи, метрики и контрольные эксперименты
+│   ├── plan.md                  # Порядок экспериментов
+│   └── research/                # Заметки команды
+├── presentation/                # Материалы защиты
+├── Dockerfile                   # Окружение с CUDA Toolkit
+├── pyproject.toml               # Зависимости и дополнительные бэкенды
+├── uv.lock                      # Зафиксированные версии
+├── .gitignore
+└── README.md
 ```
-
-Сетка A/F находится в [configs/layers.json](configs/layers.json). Каждая точка запускается в отдельном процессе. Для короткой проверки одного слоя подходят `--warmup 1 --series 1 --repeats 2`.
-
-## Обучение и оценка
-
-```bash
-python -m training.train --architecture full_mha --task mqar > results/metrics/mha-mqar.jsonl
-```
-
-Аргумент `--task` принимает `mqar`, `overwrite`, `selective_copying`. Параметры генераторов заданы в [configs/tasks.json](configs/tasks.json). Метрики, выбор весов и бюджет эксперимента описаны в [протоколе обучения](docs/training_protocol.md).
-
-## Замеры ядер
-
-После `uv sync --frozen` на CUDA-машине запустите отдельный процесс для каждого бэкенда:
-
-```bash
-for backend in eager fa2 sdpa; do
-  uv run --frozen python -m benchmarks.kernels --architecture full_mqa \
-    --backend "$backend" --batch 1 --length 512 >> results/metrics/full_mqa.jsonl
-done
-```
-
-Для Linear Attention, GLA, GDN и KDA доступны `eager` и `fla`. Для развёрнутого MLA доступны `eager` и `fa2` на готовых Q/K/V. Для NSA доступны `fla` и `reference`. Последний режим вызывает эталон FLA, в котором pooling и оконное внимание используют готовые GPU-ядра. Чтобы замерить прямой и обратный проходы вместе, используйте `--mode forward_backward`.
-
-FA4 используется для прямого прохода Full Attention, FlashInfer — для декодирования MLA по латентному кешу. Для JIT FlashInfer 0.6.1 нужны CUDA Toolkit, `ninja` и окружение по пути без пробелов.
-
-```bash
-mkdir -p "$HOME/.venvs"
-export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/attention-benchmarking"
-export FLASHINFER_WORKSPACE_BASE="$UV_PROJECT_ENVIRONMENT"
-uv sync --frozen
-source "$UV_PROJECT_ENVIRONMENT/bin/activate"
-uv pip install 'torch==2.9.1' 'flash-attn-4==4.0.0b40' 'flashinfer-python==0.6.1'
-python -m benchmarks.kernels --architecture full_mqa --backend fa4
-python -m pytest tests/test_attention_backends.py
-```
-
-Если установлено несколько версий CUDA Toolkit, укажите нужную через `CUDA_HOME`.
 
 ## Синтетические задачи
 
-Генераторы возвращают пару CPU-тензоров `torch.long` формы `[num_examples, seq_len]`.
-Для loss используйте логиты и метки на одних и тех же позициях с `ignore_index=-100`.
-Для обучения и оценки передавайте разные seed. Для всех трёх задач подходят целые seed от 0 до 2³²−1.
+| Задача | Обучение | Проверка переноса |
+|---|---|---|
+| [MQAR](src/tasks/mqar.py) | Найти значения 4 или 8 ключей на длине 64 | До 16 пар при той же длине или 4 запроса в конце последовательности длиной до 2048 |
+| [Overwrite](src/tasks/overwrite.py) | Вернуть последнее значение ключа после 32 записей | Перезапись в начале, затем отвлекающие записи и запрос на длине до 2049 |
+| [Selective Copying](src/tasks/selective_copying.py) | Скопировать по порядку 16 символов на длине 256 | Равномерная расстановка и расстановка MAD на длинах до 2048 |
+
+**Контроль SWA.** На всех трёх задачах окно 512 при обучении покрывает весь вход. Чтобы измерить его влияние, в `transfer.csv` сравните MQAR с окном (`tail`) и без него (`tail_no_window`) на одной длине. Веса и примеры совпадают.
+
+<details>
+<summary>Пример генерации всех трёх задач</summary>
 
 ```python
-from src.tasks import generate_mqar, generate_overwrite, generate_selective_copying
+import json
+from pathlib import Path
 
-inputs, labels = generate_mqar(num_examples=32, vocab_size=128, seq_len=64, seed=42)
-inputs, labels = generate_overwrite(
-    num_examples=32, vocab_size=128, seq_len=65, num_keys=8, seed=42
-)
-inputs, labels = generate_selective_copying(
-    num_examples=32, vocab_size=16, seq_len=256, num_tokens_to_copy=16, seed=42
-)
+from src.tasks import TASKS
+
+configs = json.loads(Path("configs/tasks.json").read_text())
+for name, generate in TASKS.items():
+    inputs, labels = generate(num_examples=32, seed=42, **configs[name])
+    print(name, inputs.shape, labels.shape)
 ```
 
-- MQAR оценивается на позициях запросов. `num_kv_pairs` задаёт число пар и запросов, `num_passes` — число повторов контекста. При `power_a=1` позиции запросов выбираются равномерно, а `random_non_queries` включает шум в незанятых позициях. [Zoology](https://arxiv.org/abs/2312.04927)
-- В Overwrite нечётная длина последовательности вмещает пары «ключ–значение» и один финальный запрос. При `replace=True` ответом служит последнее записанное значение. Малый `num_keys` относительно числа записей повышает частоту перезаписи запрошенного ключа. `replace=False` даёт обычный associative recall. [Fast Weight Transformers](https://proceedings.mlr.press/v139/schlag21a.html)
-- Selective Copying вставляет пустые токены, сохраняя порядок исходных. Ответы оцениваются на пустых позициях после маркера. [MAD-Lab](https://arxiv.org/abs/2403.17844)
+Оба тензора имеют тип `torch.long` и форму `[batch, length]`. Метки соответствуют позициям логитов без сдвига. При расчёте потерь используйте `ignore_index=-100`.
 
-Ревизии исходников указаны в модулях. Тексты лицензий лежат в [`src/tasks/licenses/`](src/tasks/licenses/).
+[Параметры генераторов](configs/tasks.json) · [Описание задач и источники](docs/training_protocol.md) · [Лицензии](src/tasks/licenses/)
+
+</details>

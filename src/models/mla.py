@@ -2,8 +2,10 @@
 
 import torch
 
-from src.kernels.attention import fa2_attention
-from src.models.fla_wrapper import FLAWrapper
+from flash_attn import flash_attn_func
+from torch.nn.functional import pad
+
+from src.models.base import FLAWrapper
 
 PAGE_SIZE = 16
 WORKSPACE_BYTES = 128 * 1024**2  # Recommended by FlashInfer for split-K intermediates.
@@ -19,6 +21,7 @@ class LatentAttention(FLAWrapper):
     decode_backend = "flashinfer_fa2"
 
     def project(self, x, position=0):
+        """Separate the content and rotary components at the absolute position."""
         layer = self.layer
         q = layer.q_proj(x).unflatten(-1, (layer.num_heads, layer.qk_head_dim))
         q_content, q_rope = q.split((layer.qk_nope_head_dim, layer.qk_rope_head_dim), dim=-1)
@@ -30,13 +33,17 @@ class LatentAttention(FLAWrapper):
         return q_content, q_rope, c_kv, k_rope
 
     def prefill(self, x, reserve=1):
+        """Use expanded FA2 for the prompt and retain only latent and rotary keys."""
         layer = self.layer
         q_content, q_rope, c_kv, k_rope = self.project(x)
         kv = layer.kv_proj[2](c_kv).unflatten(-1, (layer.num_heads, -1))
         k_content, v = kv.split((layer.qk_nope_head_dim, layer.v_head_dim), dim=-1)
         q = torch.cat((q_content, q_rope), dim=-1)
         k = torch.cat((k_content, k_rope.expand_as(q_rope)), dim=-1)
-        y = layer.o_proj(fa2_attention(q, k, v, scale=layer.scaling).flatten(2))
+        # FA2 requires equal head dimensions. Only the original value channels reach o_proj.
+        values = pad(v, (0, q.size(-1) - v.size(-1)))
+        y = flash_attn_func(q, k, values, causal=True, softmax_scale=layer.scaling)
+        y = layer.o_proj(y[..., :v.size(-1)].flatten(2))
 
         batch, length, _ = x.shape
         pages = (length + reserve + PAGE_SIZE - 1) // PAGE_SIZE
@@ -50,6 +57,7 @@ class LatentAttention(FLAWrapper):
     # Matrix absorption from DeepSeek-V3 MLA's absorb branch, with the FLA weights.
     # https://github.com/deepseek-ai/DeepSeek-V3/blob/main/inference/model.py#L479-L496
     def decode_step(self, x_t, state):
+        """Absorb key weights into the query and project values after attention."""
         if x_t.size(1) != 1:
             raise ValueError("MLA decode expects one new token per sequence")
         layer = self.layer
@@ -75,6 +83,7 @@ class LatentAttention(FLAWrapper):
     # FlashInfer 0.6.1 paged MLA API. A single query sees every token in its valid cache.
     # https://github.com/flashinfer-ai/flashinfer/blob/v0.6.1/flashinfer/mla.py
     def attend_cache(self, q_latent, q_rope, state, length):
+        """Plan a single query over the valid pages of every sequence."""
         from flashinfer.mla import BatchMLAPagedAttentionWrapper
 
         ckv, kpe = state["ckv"], state["kpe"]
@@ -97,7 +106,3 @@ class LatentAttention(FLAWrapper):
         return wrapper.run(
             q_latent.contiguous(), q_rope.contiguous(), ckv.flatten(0, 1), kpe.flatten(0, 1)
         )
-
-    def state_bytes(self, state):
-        """Allocated cache bytes, including reserved pages. FlashInfer workspace is separate."""
-        return state["ckv"].nbytes + state["kpe"].nbytes

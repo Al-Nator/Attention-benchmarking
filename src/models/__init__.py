@@ -3,11 +3,12 @@
 import torch
 from fla import layers as fla
 
-from src.models.fla_wrapper import FLAWrapper
-from src.models.full_attention.optimized import FlashAttention
-from src.models.mla.optimized import LatentAttention
+from src.models.base import FLAWrapper
+from src.models.attention import FlashAttention
+from src.models.mla import LatentAttention
 
 HEAD_DIM = 64
+SWA_WINDOW = 512
 
 # MLA: per head, keys have 64 content + 64 rotary dims and values have 64
 MLA_SIZES = {"qk_nope_head_dim": 64, "qk_rope_head_dim": 64, "qk_head_dim": 128, "v_head_dim": 64}
@@ -16,7 +17,7 @@ NSA_SIZES = {"head_dim": HEAD_DIM, "block_size": 64, "block_counts": 16, "window
 
 
 def fla_layer(layer_class, d_model, num_heads, **args):
-    """An fla layer. These three arguments mean the same for every one of them."""
+    """Wrap a published FLA mixer with its cache in slot zero."""
     return FLAWrapper(layer_class(hidden_size=d_model, num_heads=num_heads, layer_idx=0, **args))
 
 
@@ -27,7 +28,7 @@ LAYERS = {
     "full_mha": lambda d, h: FlashAttention(d, h),
     "full_gqa": lambda d, h: FlashAttention(d, h, num_kv_heads=h // 4),
     "full_mqa": lambda d, h: FlashAttention(d, h, num_kv_heads=1),
-    "swa": lambda d, h: FlashAttention(d, h, num_kv_heads=h // 4, window=512),
+    "swa": lambda d, h: FlashAttention(d, h, num_kv_heads=h // 4, window=SWA_WINDOW),
     # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/mla.py
     "mla": lambda d, h: LatentAttention(
         fla.MultiheadLatentAttention(
@@ -45,12 +46,29 @@ LAYERS = {
     # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/gla.py
     "gla": lambda d, h: fla_layer(fla.GatedLinearAttention, d, h, expand_k=1, expand_v=1),
     # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/gated_deltanet.py
-    "gdn": lambda d, h: fla_layer(fla.GatedDeltaNet, d, h, head_dim=HEAD_DIM, expand_v=1),
+    "gdn": lambda d, h: fla_layer(fla.GatedDeltaNet, d, h, head_dim=d // h, expand_v=1),
     # https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/kda.py
-    "kda": lambda d, h: fla_layer(fla.KimiDeltaAttention, d, h, head_dim=HEAD_DIM, expand_v=1),
+    "kda": lambda d, h: fla_layer(fla.KimiDeltaAttention, d, h, head_dim=d // h, expand_v=1),
 }
 
 
-def build(name, d_model=1024):
+# Training control only. Keep the ten-layer performance grid unchanged.
+# https://github.com/fla-org/flash-linear-attention/blob/v0.6.0/fla/layers/gla.py
+TRAINING_LAYERS = {
+    **LAYERS,
+    "gla_conv": lambda d, h: fla_layer(
+        fla.GatedLinearAttention, d, h, expand_k=1, expand_v=1, use_short_conv=True, conv_size=4
+    ),
+}
+
+
+def build(name, d_model=1024, *, heads=None, window=None):
     """Create a layer from LAYERS on the GPU in bf16, the main precision of the protocol."""
-    return LAYERS[name](d_model, d_model // HEAD_DIM).to("cuda", torch.bfloat16)
+    heads = heads or d_model // HEAD_DIM
+    if window is not None:
+        if name != "swa":
+            raise ValueError("Only SWA accepts a window")
+        layer = FlashAttention(d_model, heads, num_kv_heads=heads // 4, window=window)
+    else:
+        layer = LAYERS[name](d_model, heads)
+    return layer.to("cuda", torch.bfloat16)

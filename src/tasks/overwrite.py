@@ -1,3 +1,5 @@
+"""Associative retrieval with last-write semantics."""
+
 import numpy as np
 import torch
 

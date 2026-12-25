@@ -4,5 +4,12 @@
     "forward_backward": {"1": 65536, "4": 32768, "16": 8192},
     "prefill": {"1": 65536, "4": 32768, "16": 8192},
     "decode": {"1": 65536, "4": 65536, "16": 65536, "32": 16384}
+  },
+  "heads": {
+    "architectures": ["full_mha", "full_gqa", "linear", "gla", "gdn", "kda"],
+    "batches": [4], "lengths": [4096, 16384], "values": [8, 32]
+  },
+  "windows": {
+    "batches": [1, 4], "lengths": [4096, 16384], "values": [128, 1024]
   }
 }

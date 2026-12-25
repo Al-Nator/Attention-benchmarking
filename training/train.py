@@ -10,17 +10,41 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 
-from benchmarks.measure import git_commit, positive_int
-from src.models import LAYERS
-from src.tasks import generate_mqar, generate_overwrite, generate_selective_copying
+from benchmarks.measure import environment, file_hash, git_commit, positive_int
+from src.models import TRAINING_LAYERS
+from src.tasks import TASKS
 from training.model import RecallModel
 
-TASKS = {"mqar": generate_mqar, "overwrite": generate_overwrite,
-         "selective_copying": generate_selective_copying}
+
+def baseline(task, x, y, config):
+    """Score the last written value or the symbol nearest each expected position."""
+    mask = y != -100
+    if task == "selective_copying":
+        count = config.get("num_tokens_to_copy", 16)
+        blanks = x.size(1) - 2 * count - 1
+        positions = (x < config["vocab_size"] - 2).nonzero()[:, 1].view(len(x), count)
+        j = torch.arange(count)
+        # Uniform sampling also permits a gap after the final source token.
+        gaps = count + (config.get("layout", "uniform") == "uniform")
+        expected = j * gaps + blanks * (j + 1)
+        closest = (positions[:, None] * gaps - expected[:, None]).abs().argmin(-1)
+        predictions = x.gather(1, positions.gather(1, closest))
+        hits = predictions == y[:, -count:]
+        exact = hits.all(1)
+    else:
+        last = x[:, -2:-1]
+        if task == "mqar":
+            context = 2 * config.get("num_passes", 1) * mask.sum(1, keepdim=True)
+            last = x.gather(1, context - 1)
+        hits = last == y
+        exact = (hits | ~mask).all(1)
+    return dict(baseline_accuracy=hits.sum().item() / mask.sum().item(),
+                baseline_exact=exact.double().mean().item())
 
 
 @torch.inference_mode()
 def evaluate(model, loader, task):
+    """Score only labelled tokens and count whole sequences without any misses."""
     model.eval()
     loss_sum = correct = exact = targets = examples = changed = changed_correct = 0
     for tokens, labels in loader:
@@ -30,6 +54,8 @@ def evaluate(model, loader, task):
         with torch.autocast("cuda", dtype=torch.bfloat16):
             logits = model(tokens, mask)
         loss_sum += F.cross_entropy(logits, answers, reduction="sum").item()
+        if not math.isfinite(loss_sum):
+            raise FloatingPointError("Non-finite evaluation loss")
         misses = torch.zeros_like(mask)
         misses[mask] = logits.argmax(-1) != answers
         correct += answers.numel() - misses.sum().item()
@@ -51,6 +77,7 @@ def evaluate(model, loader, task):
 
 
 def train_epoch(model, loader, optimizer):
+    """Train a full epoch with a token-weighted mean loss."""
     model.train()
     train_sum = train_targets = 0
     for tokens, labels in loader:
@@ -71,6 +98,7 @@ def train_epoch(model, loader, optimizer):
 
 
 def train(args):
+    """Select the minimum validation loss, restore its weights and test exactly once."""
     config = json.loads(args.config.read_text())[args.task]
     torch.manual_seed(args.seed)
     model = RecallModel(args.architecture, config["vocab_size"], args.width, args.depth).cuda()
@@ -83,8 +111,10 @@ def train(args):
         loaders.append(DataLoader(TensorDataset(*data), batch_size=args.batch, shuffle=split == 0,
                                   generator=torch.Generator().manual_seed(args.data_seed)))
     train_data, validation, test = loaders
-    settings = vars(args) | {"config": config, "commit": git_commit(),
-                             "parameters": sum(p.numel() for p in model.parameters())}
+    settings = vars(args).copy()
+    settings.pop("checkpoint")
+    settings.update(environment(), config=config, commit=git_commit(),
+                    parameters=sum(p.numel() for p in model.parameters()))
     print(json.dumps({"settings": settings}), flush=True)
     best_loss = math.inf
     started = perf_counter()
@@ -92,22 +122,32 @@ def train(args):
         train_loss = train_epoch(model, train_data, optimizer)
         schedule.step()
         metrics = evaluate(model, validation, args.task)
-        if not math.isfinite(metrics["loss"]):
-            raise FloatingPointError("Non-finite validation loss")
         if metrics["loss"] < best_loss:
             best_epoch, best_loss = epoch, metrics["loss"]
             best_weights = {key: value.cpu().clone() for key, value in model.state_dict().items()}
         print(json.dumps(dict(epoch=epoch, train_loss=train_loss, validation=metrics,
                               elapsed_s=perf_counter() - started)), flush=True)
     model.load_state_dict(best_weights)
-    print(json.dumps(dict(best_epoch=best_epoch, test=evaluate(model, test, args.task))), flush=True)
+    metrics = evaluate(model, test, args.task)
+    metrics.update(baseline(args.task, *test.dataset.tensors, config))
+    result = dict(best_epoch=best_epoch, test=metrics)
+    if args.checkpoint:
+        path = args.checkpoint
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".partial")
+        torch.save(dict(settings=settings, epoch=best_epoch, model=best_weights), tmp)
+        tmp.replace(path)
+        result["checkpoint_sha256"] = file_hash(path)
+    print(json.dumps(result, allow_nan=False), flush=True)
 
 
 def main():
+    """Train one architecture with explicit model and data seeds."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--architecture", choices=LAYERS, required=True)
+    parser.add_argument("--architecture", choices=TRAINING_LAYERS, required=True)
     parser.add_argument("--task", choices=TASKS, required=True)
     parser.add_argument("--config", type=Path, default=Path("configs/tasks.json"))
+    parser.add_argument("--checkpoint", type=Path)
     parser.add_argument("--width", type=positive_int, default=256)
     parser.add_argument("--depth", type=positive_int, default=2)
     parser.add_argument("--batch", type=positive_int, default=64)
@@ -121,6 +161,9 @@ def main():
     args = parser.parse_args()
     if not 0 <= args.data_seed <= 2**32 - 3:
         parser.error("--data-seed must fit three consecutive uint32 seeds")
+    if not (math.isfinite(args.lr) and args.lr > 0 and math.isfinite(args.weight_decay)
+            and args.weight_decay >= 0):
+        parser.error("Expected a positive learning rate and nonnegative weight decay")
     train(args)
 
 

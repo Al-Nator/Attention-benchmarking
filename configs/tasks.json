@@ -1,5 +1,5 @@
 {
-  "mqar": {"vocab_size": 256, "seq_len": 64, "num_kv_pairs": 4},
+  "mqar": {"vocab_size": 256, "seq_len": 64, "num_kv_pairs": [4, 8]},
   "overwrite": {"vocab_size": 128, "seq_len": 65, "num_keys": 8},
-  "selective_copying": {"vocab_size": 16, "seq_len": 256, "num_tokens_to_copy": 16}
+  "selective_copying": {"vocab_size": 16, "seq_len": 256, "num_tokens_to_copy": 16, "layout": "uniform"}
 }

@@ -1,0 +1,19 @@
+{
+  "seeds": [42, 43, 44],
+  "data_seed": 100,
+  "width": 1024,
+  "depth": 2,
+  "batch": 64,
+  "epochs": 20,
+  "train_examples": 12800,
+  "eval_examples": 1280,
+  "lr": 0.001,
+  "weight_decay": 0.1,
+  "controls": {"gla_conv": ["mqar", "overwrite"]},
+  "eval_pairs": [4, 8, 12, 16],
+  "eval_lengths": {
+    "mqar": [72, 128, 256, 512, 640, 1024, 2048],
+    "overwrite": [129, 257, 513, 1025, 1027, 2049],
+    "selective_copying": [512, 1024, 2048]
+  }
+}

@@ -1,3 +1,5 @@
+"""Multi-query associative recall with a sampled query delay."""
+
 import numpy as np
 import torch
 
@@ -11,12 +13,27 @@ def generate_mqar(
     vocab_size: int,
     seq_len: int,
     seed: int,
-    num_kv_pairs: int = 8,
+    num_kv_pairs: int | list[int] = 8,
     power_a: float = 0.01,
     num_passes: int = 1,
     random_non_queries: bool = True,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Write unique key/value pairs, then query each key at a sampled position."""
+    """Query each key once. A list splits the example budget evenly across pair counts."""
+    if isinstance(num_kv_pairs, list):
+        sizes = num_kv_pairs
+        if not sizes or len(set(sizes)) != len(sizes) or num_examples < len(sizes):
+            raise ValueError("Provide distinct pair counts and at least one example per count")
+        count, extra = divmod(num_examples, len(sizes))
+        groups = []
+        for i, pairs in enumerate(sizes):
+            # Derive a separate stream per split and size, without reusing the next split's seed.
+            child = np.random.SeedSequence([seed, pairs]).generate_state(1).item()
+            groups.append(generate_mqar(
+                num_examples=count + (i < extra), vocab_size=vocab_size, seq_len=seq_len,
+                seed=child, num_kv_pairs=pairs, power_a=power_a, num_passes=num_passes,
+                random_non_queries=random_non_queries))
+        return tuple(torch.cat(parts) for parts in zip(*groups))
+
     if min(num_examples, num_kv_pairs, num_passes) < 1:
         raise ValueError("num_examples, num_kv_pairs and num_passes must be positive")
     if seq_len % 2 or seq_len < 2 * num_kv_pairs * (num_passes + 1):
