@@ -1,0 +1,23 @@
+{
+  "name": "attention-benchmarking-slides",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "slidev",
+    "build": "slidev build --base ./",
+    "pdf": "slidev export --wait 1200 --output dist/attention.pdf"
+  },
+  "dependencies": {
+    "@fontsource/lato": "6.0.0",
+    "@slidev/cli": "52.20.1",
+    "@slidev/theme-default": "0.25.0",
+    "d3-array": "3.2.5",
+    "d3-dsv": "3.0.2",
+    "d3-scale": "4.0.3",
+    "d3-shape": "3.2.1",
+    "gsap": "3.15.1",
+    "katex": "0.19.2",
+    "playwright-chromium": "1.66.1",
+    "vue": "3.5.48"
+  }
+}
